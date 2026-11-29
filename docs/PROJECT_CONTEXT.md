@@ -7,7 +7,7 @@ Workspace adalah sumber kebenaran; bila file ini berbeda dengan kode, ikuti kode
 
 - CompareBuy: katalog, wizard rekomendasi, dan matriks perbandingan produk elektronik (maks 4 produk) dengan harga marketplace (fallback berlabel).
 - Frontend: Next.js 16.4.5 + React 19.2.9, Node 24.x (`frontend/`). Test: `node --test` (`frontend/tests/*.test.cjs`), runner CI `npm run test:ci` (gate ≥ 200, 0 failed, 0 skipped). Lint: `eslint.config.mjs`.
-- Backend: FastAPI + SQLAlchemy + Alembic + PostgreSQL (`backend/`). Test: `python -m unittest discover -s tests -p "test_*.py"` (±467 fungsi test; sebagian butuh PostgreSQL dan di-skip tanpa DB).
+- Backend: FastAPI + SQLAlchemy + Alembic + PostgreSQL (`backend/`). Test: `python -m unittest discover -s tests -t . -p "test_*.py"` (±467 fungsi test; sebagian butuh PostgreSQL dan di-skip tanpa DB).
 - Deploy: frontend Vercel lewat GitHub Actions (`.github/workflows/p11.yml`: unit-tests → build → deploy artefak → smoke). Auto-deploy Git Vercel dimatikan. Backend Render (`comparebuy-api.onrender.com`), dikelola terpisah dan **tidak** di-gate CI.
 - URL: produksi `https://comparebuy-livid.vercel.app`, API `https://comparebuy-api.onrender.com` (`/health`, `/docs`).
 

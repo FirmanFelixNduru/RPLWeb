@@ -115,31 +115,43 @@ $env:DATABASE_URL=''
 $env:TEST_DATABASE_URL=''
 $env:APP_ENV='test'
 $env:ALLOW_CATALOG_FALLBACK='true'
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -p 'test_*.py' -v
 ```
 
 Modul integrasi yang membutuhkan PostgreSQL dapat **SKIP**; laporkan jumlah
 skipped terpisah, jangan menyebut semuanya passed. Tidak ada jaminan jumlah
 backend tetap 228 seperti laporan MVP lama.
 
-Untuk integrasi, buat database PostgreSQL khusus, misalnya `comparebuy_test`,
-berbeda dari database development/production. Contoh pada terminal test:
+Untuk integrasi, buat database PostgreSQL khusus yang **kosong**, misalnya
+`comparebuy_test`, berbeda dari database development/production. Jangan jalankan
+`seed.py` ke database ini: `tests.test_catalog` menolak database yang sudah
+berisi produk/brand/tag. Contoh pada terminal test (sama seperti CI):
 
 ```powershell
+$env:PYTHONUTF8='1'
 $env:TEST_DATABASE_URL='postgresql://USER:PASSWORD@localhost:5432/comparebuy_test'
 $env:DATABASE_URL=$env:TEST_DATABASE_URL
-$env:APP_ENV='test'
-$env:ALLOW_CATALOG_FALLBACK='true'
 .\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe seed.py
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+$env:DATABASE_URL=''
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -p 'test_*.py'
 .\.venv\Scripts\python.exe -m tests.test_api
 ```
 
-Migrasi dan seed di atas menulis **hanya ke database test yang ditentukan**.
+Migrasi di atas menulis **hanya ke database test yang ditentukan**.
 `tests.test_catalog` menggunakan fixture transaksi rollback dan memerlukan
-`TEST_DATABASE_URL`; baca prasyarat modul tersebut. Skrip smoke API berada di
+`TEST_DATABASE_URL`; baca prasyarat modul tersebut. Dengan `TEST_DATABASE_URL`
+yang valid, hasil yang diharapkan adalah 0 failed dan 0 skipped. Skrip smoke API berada di
 `backend/tests/test_api.py`, bukan `backend/test_api.py`.
+
+### Backend di CI
+
+Job `backend-tests` di `.github/workflows/p11.yml` menjalankan suite yang sama
+pada Python 3.12 dengan service `postgres:18` lokal job (database
+`comparebuy_test`, password dummy `postgres`, bukan secret), lalu
+`alembic upgrade head` dan `unittest discover`. Job gagal bila ada test yang
+failed, error, **atau skipped**, dan mencetak `run/passed/failed/skipped` di log
+serta job summary. `build` (dan deploy) membutuhkan `unit-tests` dan
+`backend-tests` hijau.
 
 ## Deployment dan diagnosis
 
