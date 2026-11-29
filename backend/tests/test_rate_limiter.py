@@ -347,7 +347,7 @@ class TestPriceEndpointRateLimiting(unittest.TestCase):
                 retry_sec = int(r6.headers["retry-after"])
                 self.assertGreaterEqual(retry_sec, 1)
 
-    @patch("app.scrape_worker.run_isolated_scrape_flight")
+    @patch("app.services.scrape_worker.run_isolated_scrape_flight")
     def test_w1_api_04_429_request_does_not_start_scraper(self, mock_flight: AsyncMock):
         """W1-API-04: Exceeded rate limit request rejects before starting scraper worker."""
         with offline_price_endpoint_context():
@@ -511,7 +511,7 @@ class TestPriceEndpointRateLimiting(unittest.TestCase):
                 self.assertIsInstance(data["prices"], list)
 
     @patch.dict(os.environ, {"RENDER": "true"})
-    @patch("app.scrape_worker.run_isolated_scrape_flight")
+    @patch("app.services.scrape_worker.run_isolated_scrape_flight")
     def test_w1_api_17_client_identity_failure_does_not_start_scraper(self, mock_flight):
         """W1-API-17: Client identity failure on Render stops request before starting scraper worker."""
         with offline_price_endpoint_context():
@@ -833,8 +833,8 @@ class TestResidualRiskRemediation(unittest.TestCase):
                 self.assertEqual(resp.headers.get("cache-control"), "no-store")
                 self.assertEqual(resp.json()["detail"], "Too many requests. Please try again later.")
 
-    @patch("app.db.SessionLocal")
-    @patch("app.scrape_worker.run_isolated_scrape_flight")
+    @patch("app.core.db.SessionLocal")
+    @patch("app.services.scrape_worker.run_isolated_scrape_flight")
     def test_rr_w1_18_early_rejection_no_db_or_scraper(self, mock_flight, mock_session):
         """RR-W1-18: Rate limiter early rejection prevents database access and scraper worker execution."""
         with offline_price_endpoint_context():

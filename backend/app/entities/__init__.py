@@ -9,7 +9,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
-from app.db import Base
+from app.core.db import Base
 
 JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
 

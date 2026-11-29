@@ -2,7 +2,7 @@
 CompareBuy — Unit Tests: After-Sales Warranty Index & Review Sentiment Validation
 Fitur 5 – MVP Version 1
 
-Menguji boundary model WarrantyInfo & ReviewSentiment di backend/app/models.py,
+Menguji boundary model WarrantyInfo & ReviewSentiment di backend/app/schemas.py,
 integritas data kurasi 20 produk katalog aktual, dan penentuan
 best_warranty_id pada endpoint POST /api/compare.
 Menggunakan standar library unittest Python.
@@ -22,8 +22,8 @@ from tests import _pretty  # noqa: F401  (format output [OK] ...)
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from app.main import app
-from app.models import WarrantyInfo, ReviewSentiment
-from app.products import get_all_products
+from app.schemas import WarrantyInfo, ReviewSentiment
+from app.data.fallback_catalog import get_all_products
 
 client = TestClient(app)
 
@@ -370,7 +370,7 @@ class TestWarrantyRevision6StructuredValidation(unittest.TestCase):
         self.assertEqual(w["verification_status"], "Kebijakan umum produsen terverifikasi, tetapi ketentuan SKU belum terverifikasi")
 
     def test_frontend_data_matches_backend_warranty(self):
-        """Memverifikasi frontend/src/data/products.js konsisten dengan backend/app/products.py."""
+        """Memverifikasi frontend/src/data/products.js konsisten dengan backend/app/data/fallback_catalog.py."""
         frontend_path = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "data", "products.js")
         if not os.path.exists(frontend_path):
             self.skipTest("Frontend path not found from current directory")

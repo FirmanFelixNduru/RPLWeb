@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 
 from app.entities import Product as ProductEntity, Brand, Tag, MarketplaceLink
-from app.models import (
+from app.schemas import (
     Product as ProductModel,
     ProductSpecs as SpecsModel,
     ReviewSentiment as ReviewModel,

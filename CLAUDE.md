@@ -22,7 +22,7 @@ Baca `docs/PROJECT_CONTEXT.md` dulu. Kode adalah sumber kebenaran.
 
 ## Cara kerja
 - **Minimal footprint:** jangan sentuh yang sudah aman (fix #5–#17, gate 200 test). Tanpa library/abstraksi baru. Pindah file pakai `git mv` di commit terpisah dari perubahan logika. Pakai ulang `frontend/scripts/run-unit-tests.cjs`, `frontend/tests/helpers`, `backend/tests/_db_guard.py`, `scripts/p11/*.cjs`.
-- **Navigasi:** `graphify query|path|explain` sebelum perubahan lintas modul; `graphify update .` setelah struktur berubah. Jangan baca utuh: `package-lock.json`, `docs/p11/**`, `docs/demo.mp4`, `frontend/src/data/products.js`, `backend/app/products.py`.
+- **Navigasi:** `graphify query|path|explain` sebelum perubahan lintas modul; `graphify update .` setelah struktur berubah. Jangan baca utuh: `package-lock.json`, `docs/p11/**`, `docs/demo.mp4`, `frontend/src/data/products.js`, `backend/app/data/fallback_catalog.py`.
 - **UI** (`frontend/src/app`, `components`, CSS): audit dulu, baru perbaikan terarah. Pakai token Tailwind yang ada, cek a11y, 360 px, light/dark. Screenshot sebelum/sesudah. Jangan ganti palet tanpa persetujuan.
 - **Laporan:** langsung ke inti, daftar bernomor, maks 5 item, sebut posisi wave + estimasi, tutup dengan 1 aksi berikutnya.
 - **Selesai** = FE test:ci + lint + build hijau dan backend 0 failed, hasilnya ditempel di handoff.

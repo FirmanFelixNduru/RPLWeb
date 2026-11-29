@@ -15,8 +15,8 @@ enforce_safe_test_db_env()
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.products import PRODUCTS, get_product_by_id
-from app.scraper import FALLBACK_PRICES
+from app.data.fallback_catalog import PRODUCTS, get_product_by_id
+from app.services.scraper import FALLBACK_PRICES
 
 
 class TestVariantsIntegrity(unittest.TestCase):
@@ -84,7 +84,7 @@ class TestVariantsIntegrity(unittest.TestCase):
                 self.assertIn(p.specs.base_configuration, offer.target_configuration)
 
     def test_backend_frontend_data_consistency(self):
-        """Verify frontend/src/data/products.js matches backend/app/products.py exactly."""
+        """Verify frontend/src/data/products.js matches backend/app/data/fallback_catalog.py exactly."""
         frontend_path = os.path.join("..", "frontend", "src", "data", "products.js")
         if not os.path.exists(frontend_path):
             self.skipTest("Frontend path not found from current directory")

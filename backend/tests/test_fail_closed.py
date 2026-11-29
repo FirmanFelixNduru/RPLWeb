@@ -15,7 +15,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import OperationalError
 
 from app.main import app
-from app.db import (
+from app.core.db import (
     get_db,
     is_db_connected,
     is_fallback_allowed,
@@ -25,9 +25,9 @@ from app.db import (
     DatabaseStatus,
     scrub_db_secrets,
 )
-import app.db as db_module
+import app.core.db as db_module
 from app.repositories import catalog_repo
-import app.products as products_module
+import app.data.fallback_catalog as products_module
 
 
 class TestBackendFailClosed(unittest.TestCase):
@@ -365,7 +365,7 @@ class TestBackendFailClosed(unittest.TestCase):
         with patch.dict(os.environ, prod_env, clear=False), \
              patch.object(db_module, "SessionLocal", bad_sessionmaker), \
              patch.object(db_module, "engine", MagicMock()), \
-             self.assertLogs("app.db", level="ERROR") as cm:
+             self.assertLogs("app.core.db", level="ERROR") as cm:
 
             # 1. Direct get_db dependency check
             gen = get_db()

@@ -3,11 +3,11 @@ CompareBuy — Weighted Dynamic Scoring Engine
 Multi-Criteria Decision Analysis (MCDA) with user-weighted preferences.
 """
 from typing import Optional
-from app.models import (
+from app.schemas import (
     WizardInput, ScoredProduct, ScoringResponse,
     ScoreBreakdown, Product
 )
-from app.products import get_products_by_category
+from app.data.fallback_catalog import get_products_by_category
 
 
 # ──────────────────────────────────────────────

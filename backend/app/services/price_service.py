@@ -8,8 +8,8 @@ import threading
 from time import monotonic
 from typing import Callable, Optional
 
-from app import scrape_worker, scraper
-from app.models import PriceResponse
+from app.services import scrape_worker, scraper
+from app.schemas import PriceResponse
 
 logger = logging.getLogger(__name__)
 

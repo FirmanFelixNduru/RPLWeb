@@ -19,8 +19,8 @@ from tests import _pretty  # noqa: F401  (format output [OK] ...)
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from app.main import app
-import app.db as db_module
-from app.products import get_product_by_id as get_fallback_product
+import app.core.db as db_module
+from app.data.fallback_catalog import get_product_by_id as get_fallback_product
 from app.repositories import catalog_repo as catalog_repo_module
 from app.routers.compare import (
     _extract_numeric,
@@ -28,8 +28,8 @@ from app.routers.compare import (
     _determine_best,
     _determine_best_with_ties,
 )
-from app.scoring import calculate_scores
-from app.models import WizardInput, ProductCategory, UsageScenario
+from app.services.scoring import calculate_scores
+from app.schemas import WizardInput, ProductCategory, UsageScenario
 
 client = TestClient(app)
 

@@ -17,10 +17,10 @@ from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 
-from app import scraper
-from app.db import SessionLocal, engine, is_db_connected
+from app.services import scraper
+from app.core.db import SessionLocal, engine, is_db_connected
 from app.entities import MarketplacePrice, Product, ProductSpecs
-from app.models import MarketplacePrice as MarketplacePriceModel
+from app.schemas import MarketplacePrice as MarketplacePriceModel
 from app.main import app
 
 client = TestClient(app)

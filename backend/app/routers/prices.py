@@ -8,11 +8,11 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.products import get_product_by_id as get_fallback_product
-from app.db import get_db, is_fallback_allowed
+from app.data.fallback_catalog import get_product_by_id as get_fallback_product
+from app.core.db import get_db, is_fallback_allowed
 from app.repositories import catalog_repo
-from app.price_service import price_cache
-from app.scrape_worker import ScrapeOverloadError, ScrapeTimeoutError
+from app.services.price_service import price_cache
+from app.services.scrape_worker import ScrapeOverloadError, ScrapeTimeoutError
 from app.security import check_price_rate_limit
 
 logger = logging.getLogger(__name__)
