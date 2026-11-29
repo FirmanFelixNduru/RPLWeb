@@ -85,7 +85,7 @@ langsung. Jangan menyimpulkan semua penawaran atau garansi resmi telah terverifi
 | POST | `/api/compare` | Komparasi dua sampai empat ID |
 | GET | `/api/prices/{product_id}` | Penawaran harga dengan sumber data |
 
-Schema Pydantic berada di `backend/app/models.py`; entitas database di
+Schema Pydantic berada di `backend/app/schemas.py`; entitas database di
 `backend/app/entities/`, akses data di `backend/app/repositories/`, dan migrasi di
 `backend/migrations/`. Field garansi terstruktur mencakup parts, labor, baterai,
 charger, tipe layanan, sumber, dan status verifikasi. Spesifikasi dapat memuat

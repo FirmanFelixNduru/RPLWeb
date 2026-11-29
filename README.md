@@ -101,13 +101,12 @@ Rekayasa Perangkat Lunak/
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── main.py                      # Entry point FastAPI, CORS, & Lifespan
-│   │   ├── models.py                    # Schema Pydantic lengkap
-│   │   ├── products.py                  # Database 20 produk terkurasi pasar Indonesia
-│   │   ├── db.py                        # SQLAlchemy engine and session
+│   │   ├── schemas.py                   # Schema Pydantic lengkap
+│   │   ├── core/db.py                   # SQLAlchemy engine and session
+│   │   ├── data/fallback_catalog.py     # Katalog fallback 20 produk pasar Indonesia
 │   │   ├── entities/                    # Database entities and relationships
 │   │   ├── repositories/                # Catalog and marketplace persistence
-│   │   ├── scoring.py                   # Weighted Dynamic Scoring Engine (MCDA)
-│   │   ├── scraper.py                   # Scraper Tokopedia, Shopee, Lazada + Fallback
+│   │   ├── services/                    # scoring.py (MCDA), price_service.py, scraper.py, scrape_worker.py
 │   │   └── routers/
 │   │       ├── __init__.py
 │   │       ├── catalog.py               # Endpoint /api/products, brands, categories
@@ -292,7 +291,7 @@ Backend FastAPI menyediakan endpoint RESTful yang siap dikonsumsi:
 
 ## 🧠 Algoritma Scoring Engine (MCDA)
 
-Mesin kalkulasi di `backend/app/scoring.py` mengimplementasikan teknik **Multi-Criteria Decision Analysis (MCDA)**:
+Mesin kalkulasi di `backend/app/services/scoring.py` mengimplementasikan teknik **Multi-Criteria Decision Analysis (MCDA)**:
 
 1. **Pembobotan Preferensi Pengguna**: Menerima bobot prioritas pengguna (skala 1 - 5) untuk 8 dimensi:
    - *Performa*, *Kamera*, *Baterai*, *Layar*, *Build Quality*, *Value for Money*, *Audio*, dan *Software*.
@@ -310,7 +309,7 @@ Mesin kalkulasi di `backend/app/scoring.py` mengimplementasikan teknik **Multi-C
 
 ## 🛒 Scraping Harga Marketplace Live
 
-Modul `backend/app/scraper.py` menggunakan **Httpx Asynchronous Client** dan **BeautifulSoup4**:
+Modul `backend/app/services/scraper.py` menggunakan **Httpx Asynchronous Client** dan **BeautifulSoup4**:
 * Memindai halaman hasil pencarian resmi dari **Tokopedia**, **Shopee**, dan **Lazada** secara paralel menggunakan `asyncio.gather()`.
 * **Sistem Fail-Safe & Fallback**: Jika scraping gagal, modul menggunakan data fallback terkurasi. Setiap penawaran menyertakan `source` (`scraped` atau `fallback`); fallback bukan harga live dan ketersediaannya tidak diverifikasi.
 * Jika database dikonfigurasi, setiap respons harga disimpan sebagai snapshot append-only. Harga MSRP produk tidak diubah oleh hasil marketplace.

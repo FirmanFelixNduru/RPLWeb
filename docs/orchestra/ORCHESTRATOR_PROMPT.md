@@ -11,7 +11,7 @@ Setelah itu, terapkan **4 Skill Wajib**. Jadikan **Konteks Proyek + Struktur Tim
    - Bangun knowledge graph (`graphify-out/`) dari `docs/`, `frontend/src`, `backend/app`, `.github/workflows`, dan `scripts/p11`.
    - Jalankan `graphify query` / `path` / `explain` sebelum menyentuh file lintas modul (mis. `frontend/src` ↔ API backend ↔ workflow). Jalankan `--update` setiap kali struktur berubah.
    - Tambahkan `graphify-out/` ke `.gitignore`.
-   - *Fallback:* navigasi lewat `CLAUDE.md`, `docs/PROJECT_CONTEXT.md`, Grep/Glob, dan subagent `Explore`. Dilarang membaca file besar (`package-lock.json`, `docs/p11/**`, `docs/demo.mp4`, `frontend/src/data/products.js`, `backend/app/products.py`) secara utuh.
+   - *Fallback:* navigasi lewat `CLAUDE.md`, `docs/PROJECT_CONTEXT.md`, Grep/Glob, dan subagent `Explore`. Dilarang membaca file besar (`package-lock.json`, `docs/p11/**`, `docs/demo.mp4`, `frontend/src/data/products.js`, `backend/app/data/fallback_catalog.py`) secara utuh.
 2. **`ponytail` (Minimal Code Footprint / YAGNI)**, *belum terpasang, jadi terapkan sebagai aturan:*
    - Ubah kode seminimal mungkin. **Yang sudah aman tidak boleh disentuh** (fitur katalog/wizard/dock, fix #5–#17, gate 200 test).
    - Dilarang menambah library, abstraksi, atau refactor yang tidak diminta. Pakai ulang yang sudah ada: `frontend/scripts/run-unit-tests.cjs`, `frontend/tests/helpers`, `backend/tests/_db_guard.py`, `scripts/p11/*.cjs`.
@@ -46,7 +46,7 @@ feat/<issue>-<slug> | fix/... | refactor/... | docs/... | ci/...
 
 **Kondisi awal yang sudah terverifikasi (29 Nov 2026):**
 1. `develop` = `main` (`08fbca7`) + trigger CI `develop` → Preview. P11 selesai (release `v1.1.0`, Issue #5–#14, #17 Closed).
-2. Backend: modul logika (`scoring.py`, `price_service.py`, `scraper.py`, `scrape_worker.py`), koneksi (`db.py`), dan data fallback 1.383 baris (`products.py`) tercecer di root `app/`. `models.py` berisi skema Pydantic, sedangkan ORM di `entities/` (nama menyesatkan).
+2. Backend: modul logika (`scoring.py`, `price_service.py`, `scraper.py`, `scrape_worker.py`), koneksi (`db.py`), dan data fallback 1.383 baris (`products.py`) tercecer di root `app/` (sebelum #20). `models.py` berisi skema Pydantic, sedangkan ORM di `entities/` (nama menyesatkan).
 3. **Backend tidak di-gate CI:** ±467 fungsi test hanya manual; test PostgreSQL di-skip tanpa DB.
 4. **Preview tidak terintegrasi backend:** origin preview tidak di-allow CORS, sehingga katalog memakai fallback.
 5. `VERCEL_TOKEN` kedaluwarsa **±19 Des 2026**. Repo belum punya `CLAUDE.md`. `gh` aktif masih `snatzzz` (push 403).
