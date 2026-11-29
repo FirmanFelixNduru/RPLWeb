@@ -11,6 +11,7 @@ commit dan waktu pengujiannya.
 | --- | --- |
 | [HowToRun](HowToRun.md) | Runtime, setup lokal, database, fallback, test, dan deployment |
 | [Deskripsi aplikasi](deskripsi-aplikasi.md) | Fitur yang diimplementasikan, stack, API, dan batas klaim data |
+| [Arsitektur folder](ARSITEKTUR.md) | Pohon folder frontend dan backend, alur request, alasan pemisahan, alternatif ditolak, dan utang teknis |
 | [P11](p11/README.md) | Branch rilis, 200 unit test, gate CI/CD, screenshot, dan hasil merah/hijau |
 | [Release 1.1.0](https://github.com/FirmanFelixNduru/RPLWeb/releases/tag/v1.1.0) | Paket bukti produksi final dan screenshot rilis |
 
