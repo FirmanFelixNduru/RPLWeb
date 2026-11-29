@@ -1,14 +1,14 @@
 # Arsitektur Folder CompareBuy
 
-Dokumen ini menjelaskan susunan folder repositori CompareBuy, alur request dari browser sampai database, alasan pemisahan folder, alternatif yang ditolak, dan utang teknis yang diketahui. Target struktur backend di sini adalah hasil refactor Issue #20; sebelum refactor di-merge, sebagian path backend masih berada di lokasi lama (lihat bagian 2).
+Dokumen ini menjelaskan susunan folder repositori CompareBuy, alur request dari browser sampai database, alasan pemisahan folder, alternatif yang ditolak, dan utang teknis yang diketahui. Struktur backend di sini adalah hasil refactor Issue #20.
 
 ## 1. Ringkasan
 
-CompareBuy adalah aplikasi katalog, wizard rekomendasi, dan perbandingan produk elektronik. Frontend Next.js (`frontend/`) memanggil API FastAPI (`backend/`) yang membaca PostgreSQL melalui lapisan router, service, dan repository. Setiap lapisan dipisah agar aturan bisnis, akses data, dan kontrak HTTP dapat diuji dan diubah secara terpisah.
+CompareBuy adalah aplikasi katalog, wizard rekomendasi, dan perbandingan produk elektronik. Frontend Next.js (`frontend/`) memanggil API FastAPI (`backend/`) yang membaca PostgreSQL. Router katalog dan perbandingan memanggil repository secara langsung dan memegang keputusan fallback; logika skor dan harga berada di `services/`. Pemisahan ini membuat aturan bisnis, akses data, dan kontrak HTTP dapat diuji dan diubah secara terpisah.
 
 ## 2. Pohon Folder
 
-Pohon di bawah adalah target setelah refactor. Tanda `(lama: ...)` menunjukkan lokasi sebelum refactor.
+Tanda `(lama: ...)` menunjukkan lokasi sebelum refactor.
 
 ```text
 RPLWeb/
@@ -69,19 +69,21 @@ sequenceDiagram
 
     U->>FE: Buka halaman (/catalog, /wizard, /compare)
     FE->>R: GET/POST ${NEXT_PUBLIC_API_URL}/api/...
-    R->>S: Validasi skema (schemas.py), panggil logika
-    S->>RP: Minta data katalog
+    R->>R: Validasi skema (schemas.py)
+    R->>RP: Minta data katalog (catalog_repo)
     RP->>DB: Query SQLAlchemy (entities)
     alt DB tersedia
         DB-->>RP: Baris produk
-        RP-->>S: Entitas
-        S-->>R: Hasil (skor / perbandingan)
+        RP-->>R: Entitas
+        opt Endpoint /api/score
+            R->>S: calculate_scores(products=...)
+            S-->>R: Skor
+        end
         R-->>FE: 200 JSON
     else DB gagal, fallback diizinkan (dev, ALLOW_CATALOG_FALLBACK=true)
-        S->>FB: get_products_by_category / get_product_by_id
-        FB-->>S: Data fallback backend
-        S-->>R: Hasil bertanda fallback
-        R-->>FE: 200 JSON
+        R->>FB: get_products_by_category / get_product_by_id
+        FB-->>R: Data fallback backend
+        R-->>FE: 200 JSON bertanda fallback
     else DB gagal, produksi (fallback dilarang)
         R-->>FE: 503 / 404
     end
@@ -112,7 +114,7 @@ Catatan verifikasi terhadap kode:
 
 | Folder | Alasan |
 | --- | --- |
-| `routers/` | Hanya menangani HTTP: path, kode status, dan dependency seperti rate limit. Tidak berisi query atau aturan skor, sehingga endpoint mudah dibaca dan diuji dengan `TestClient`. |
+| `routers/` | Menangani HTTP: path, kode status, dependency seperti rate limit, serta keputusan fallback (`is_fallback_allowed`). Router memanggil repository secara langsung; query dan aturan skor tetap di luar router, sehingga endpoint mudah diuji dengan `TestClient`. |
 | `services/` | Tempat aturan bisnis: skor rekomendasi, cache dan deduplikasi harga, scraping. Layanan tidak tahu tentang HTTP, sehingga bisa dipanggil dari test atau worker. |
 | `repositories/` | Satu-satunya tempat query SQLAlchemy. Jika skema berubah, dampaknya hanya di sini dan di `entities/`. |
 | `entities/` | Model ORM yang memetakan tabel PostgreSQL. Dipisah dari skema API agar bentuk tabel dan bentuk JSON tidak saling mengunci. |
