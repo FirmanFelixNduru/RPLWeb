@@ -16,7 +16,7 @@ commit dan waktu pengujiannya.
 
 Versi dependency mengacu pada [package.json](../frontend/package.json) dan
 [requirements.txt](../backend/requirements.txt). Perilaku fallback backend
-mengacu pada [db.py](../backend/app/db.py); otomatisasi pada
+mengacu pada [core/db.py](../backend/app/core/db.py); otomatisasi pada
 [workflow P11](../.github/workflows/p11.yml). Bila konfigurasi atau kode berubah,
 periksa sumber tersebut sebelum memakai instruksi lama.
 
