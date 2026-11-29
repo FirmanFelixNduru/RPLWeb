@@ -27,6 +27,15 @@ from tests import test_catalog as catalog_tests
 setUpModule = catalog_tests.setUpModule
 tearDownModule = catalog_tests.tearDownModule
 
+# `discover -s tests` imports this file as top-level `test_price_postgres`, but the sanitized
+# worker subprocess only has the backend root on sys.path and imports fixtures by `__module__`.
+# Alias the module too, because unittest looks up setUpModule via sys.modules[cls.__module__].
+if __name__ == "test_price_postgres":
+    import sys
+
+    __name__ = "tests.test_price_postgres"
+    sys.modules.setdefault(__name__, sys.modules["test_price_postgres"])
+
 
 def pg_hang_and_attempt_late_offer_worker(product_id: str, product_name: str) -> list[dict]:
     """Writes child PID to marker file if present, hangs past flight budget, then returns fake offer."""
