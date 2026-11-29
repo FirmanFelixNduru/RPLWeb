@@ -8,12 +8,12 @@ from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models import (
+from app.schemas import (
     CompareRequest, CompareResponse, SpecHighlight, Product,
     SectorWinSummary
 )
-from app.products import get_product_by_id as get_fallback_product
-from app.db import get_db, is_fallback_allowed
+from app.data.fallback_catalog import get_product_by_id as get_fallback_product
+from app.core.db import get_db, is_fallback_allowed
 from app.repositories import catalog_repo
 
 logger = logging.getLogger(__name__)

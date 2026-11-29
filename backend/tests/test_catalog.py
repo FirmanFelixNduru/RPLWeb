@@ -25,7 +25,7 @@ KEAMANAN
     - Password tidak pernah dicetak.
 
 Fixture produk dimasukkan ke tabel database (ID berawalan "pgt-"), bukan dari
-konstanta katalog di app/products.py, sehingga hasil tes membuktikan data dibaca
+konstanta katalog di app/data/fallback_catalog.py, sehingga hasil tes membuktikan data dibaca
 dari PostgreSQL.
 Menggunakan standar library unittest Python.
 """
@@ -45,11 +45,11 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.main import app
-from app.db import get_db, DATABASE_URL as DEV_DATABASE_URL
+from app.core.db import get_db, DATABASE_URL as DEV_DATABASE_URL
 from app.entities import (
     Brand, Product, ProductSpecs, ReviewSentiment, WarrantyInfo, Tag, ProductTag,
 )
-from app.products import get_all_products
+from app.data.fallback_catalog import get_all_products
 
 client = TestClient(app)
 

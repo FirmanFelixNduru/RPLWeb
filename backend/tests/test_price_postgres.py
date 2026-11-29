@@ -16,8 +16,8 @@ from tests.test_scrape_worker import is_os_pid_running
 
 enforce_safe_test_db_env()
 
-from app import scraper
-from app.db import get_db
+from app.services import scraper
+from app.core.db import get_db
 from app.entities import MarketplacePrice
 from app.main import app
 from app.repositories import price_repo
@@ -53,11 +53,11 @@ class TestPricePostgres(catalog_tests.PostgresCatalogTestCase):
     def test_fallback_rows_cache_and_short_sessions(self):
         self.assertTrue(hasattr(prices, "price_cache"), "Endpoint cache wrapper missing")
         self.assertIsNotNone(
-            importlib.util.find_spec("app.scrape_worker"),
-            "SEC-008 AC-08 worker module app.scrape_worker is missing",
+            importlib.util.find_spec("app.services.scrape_worker"),
+            "SEC-008 AC-08 worker module app.services.scrape_worker is missing",
         )
-        service = importlib.import_module("app.price_service")
-        sw = importlib.import_module("app.scrape_worker")
+        service = importlib.import_module("app.services.price_service")
+        sw = importlib.import_module("app.services.scrape_worker")
         active = set()
         sessions = []
 
@@ -132,10 +132,10 @@ class TestPricePostgres(catalog_tests.PostgresCatalogTestCase):
     def test_t12_total_timeout_persists_zero_rows_while_normal_fallback_persists_three(self):
         """T-12: Total-timeout flight writes 0 DB rows (even after worker death); normal fallback writes 3."""
         self.assertIsNotNone(
-            importlib.util.find_spec("app.scrape_worker"),
-            "SEC-008 AC-08 worker module app.scrape_worker is missing",
+            importlib.util.find_spec("app.services.scrape_worker"),
+            "SEC-008 AC-08 worker module app.services.scrape_worker is missing",
         )
-        service = importlib.import_module("app.price_service")
+        service = importlib.import_module("app.services.price_service")
         sessions_opened = []
 
         def factory():

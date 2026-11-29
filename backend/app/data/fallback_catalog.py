@@ -2,7 +2,7 @@
 CompareBuy — Curated Product Database
 ~20 products across 5 categories with realistic Indonesian market data.
 """
-from app.models import (
+from app.schemas import (
     Product, ProductSpecs, ReviewSentiment, WarrantyInfo, ProductCategory
 )
 

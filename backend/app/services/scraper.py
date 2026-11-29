@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from app.models import MarketplacePrice, PriceResponse
+from app.schemas import MarketplacePrice, PriceResponse
 
 logger = logging.getLogger(__name__)
 

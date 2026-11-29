@@ -266,7 +266,7 @@ class TestRenderSchemeMiddleware(unittest.TestCase):
     """Test matrix covering W2-SCH-01 through W2-SCH-14."""
 
     def setUp(self):
-        from app.db import get_db
+        from app.core.db import get_db
         from app.main import app
         from unittest.mock import MagicMock
         self._db_mock = MagicMock()

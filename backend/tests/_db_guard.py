@@ -3,7 +3,7 @@
 Prevents accidental connections or writes to the development database (`comparebuy`)
 when running `unittest discover` or standalone test scripts, while never printing
 database credentials or secrets. Uses pure stdlib `urllib.parse` so importing `tests`
-never pulls `sqlalchemy` or `app.db` into spawned worker processes.
+never pulls `sqlalchemy` or `app.core.db` into spawned worker processes.
 """
 from __future__ import annotations
 
@@ -29,14 +29,14 @@ def offline_price_endpoint_context(suppress_persistence: bool = True):
     import inspect
     import sys
     from unittest.mock import AsyncMock, patch, MagicMock
-    from app import price_service, scraper
+    from app.services import price_service, scraper
     from app.routers import prices
 
     stack = ExitStack()
     if suppress_persistence:
         stack.enter_context(patch("app.repositories.price_repo.save_price_snapshot", return_value=False))
 
-    from app.db import get_db
+    from app.core.db import get_db
     from app.main import app
 
     mock_db = MagicMock()
@@ -53,7 +53,7 @@ def offline_price_endpoint_context(suppress_persistence: bool = True):
     if main_file.replace("\\", "/").endswith("/tests/test_api.py"):
         # `tests/test_api.py` executes at module top-level without `if __name__ == "__main__":`,
         # so spawning on Windows when `test_api.py` is `__main__` would re-execute `test_api.py` in `__mp_main__`.
-        from app import scrape_worker
+        from app.services import scrape_worker
 
         outcome = scrape_worker.WorkerFlightOutcome(
             offers=[],
@@ -121,7 +121,7 @@ def enforce_safe_test_db_env(
     env: Optional[MutableMapping[str, str]] = None,
     dotenv_path: Optional[Path] = _DEFAULT_DOTENV_PATH,
 ) -> None:
-    """Fail-closed guard executed BEFORE importing `app.db` or `app.main`."""
+    """Fail-closed guard executed BEFORE importing `app.core.db` or `app.main`."""
     target_env = os.environ if env is None else env
 
     dev_identity: Optional[tuple] = None

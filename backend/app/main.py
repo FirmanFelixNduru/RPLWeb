@@ -8,8 +8,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import scrape_worker
-from app.db import is_db_connected, is_fallback_allowed
+from app.services import scrape_worker
+from app.core.db import is_db_connected, is_fallback_allowed
 from app.routers import catalog, scoring, compare, prices
 from app.security import RenderSchemeMiddleware
 
