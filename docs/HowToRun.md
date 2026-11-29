@@ -115,7 +115,7 @@ $env:DATABASE_URL=''
 $env:TEST_DATABASE_URL=''
 $env:APP_ENV='test'
 $env:ALLOW_CATALOG_FALLBACK='true'
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -p 'test_*.py' -v
 ```
 
 Modul integrasi yang membutuhkan PostgreSQL dapat **SKIP**; laporkan jumlah
@@ -133,7 +133,7 @@ $env:TEST_DATABASE_URL='postgresql://USER:PASSWORD@localhost:5432/comparebuy_tes
 $env:DATABASE_URL=$env:TEST_DATABASE_URL
 .\.venv\Scripts\python.exe -m alembic upgrade head
 $env:DATABASE_URL=''
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py'
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -p 'test_*.py'
 .\.venv\Scripts\python.exe -m tests.test_api
 ```
 

@@ -31,7 +31,7 @@ Setelah itu, terapkan **4 Skill Wajib**. Jadikan **Konteks Proyek + Struktur Tim
 ---
 
 ### 2. Konteks Proyek, Alur Branch & Backlog
-**Stack:** Next.js 16 + React 19 (Node 24, `frontend/`), FastAPI + SQLAlchemy + Alembic + PostgreSQL (`backend/`), Vercel (frontend, deploy via Actions), Render (backend), GitHub Actions (`.github/workflows/p11.yml`). Test frontend: `npm run test:ci` (gate ≥ 200, 0 failed, 0 skipped). Test backend: `python -m unittest discover -s tests -p "test_*.py"`.
+**Stack:** Next.js 16 + React 19 (Node 24, `frontend/`), FastAPI + SQLAlchemy + Alembic + PostgreSQL (`backend/`), Vercel (frontend, deploy via Actions), Render (backend), GitHub Actions (`.github/workflows/p11.yml`). Test frontend: `npm run test:ci` (gate ≥ 200, 0 failed, 0 skipped). Test backend: `python -m unittest discover -s tests -t . -p "test_*.py"`.
 
 **Alur branch (wajib):**
 ```text

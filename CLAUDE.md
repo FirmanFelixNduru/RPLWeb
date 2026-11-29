@@ -4,7 +4,7 @@ Baca `docs/PROJECT_CONTEXT.md` dulu. Kode adalah sumber kebenaran.
 
 ## Stack & perintah
 - Frontend `frontend/` (Next.js 16, React 19, Node 24): `npm run test:ci` (gate ≥200, 0 fail, 0 skip), `npm run lint`, `npm run build`.
-- Backend `backend/` (FastAPI, SQLAlchemy, Alembic, PostgreSQL): `python -m unittest discover -s tests -p "test_*.py"`.
+- Backend `backend/` (FastAPI, SQLAlchemy, Alembic, PostgreSQL): `python -m unittest discover -s tests -t . -p "test_*.py"`.
   Di Windows set `PYTHONUTF8=1`. Test PostgreSQL butuh `TEST_DATABASE_URL`.
 - CI: `.github/workflows/p11.yml` (unit-tests → build → deploy → smoke). Deploy frontend hanya lewat Actions.
 

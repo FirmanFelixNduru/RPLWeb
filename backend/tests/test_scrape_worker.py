@@ -31,13 +31,6 @@ _BACKEND_ROOT = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_ROOT not in sys.path:
     sys.path.insert(0, _BACKEND_ROOT)
 
-# `discover -s tests` imports this file as top-level `test_scrape_worker`, but the sanitized
-# worker subprocess only has the backend root on sys.path and imports fixtures by `__module__`.
-# Define the fixtures below under the importable package name `tests.test_scrape_worker`.
-if __name__ == "test_scrape_worker":
-    __name__ = "tests.test_scrape_worker"
-    sys.modules.setdefault(__name__, sys.modules["test_scrape_worker"])
-
 from tests._db_guard import enforce_safe_test_db_env
 
 enforce_safe_test_db_env()
