@@ -39,7 +39,15 @@ case "$status" in
     fi
     exit 0
     ;;
-  401|403|410)
+  403)
+    if grep -Eq '"invalidToken"[[:space:]]*:[[:space:]]*true' "$body"; then
+      echo "::error::VERCEL_TOKEN tidak valid atau kedaluwarsa (HTTP 403). Buat token baru di Vercel lalu perbarui GitHub Secret VERCEL_TOKEN (lihat $doc)."
+      exit 1
+    fi
+    echo "::warning::VERCEL_TOKEN tidak punya izin membaca metadata token (HTTP 403); validasi dilewati, perintah vercel berikutnya yang menentukan."
+    exit 0
+    ;;
+  401|410)
     echo "::error::VERCEL_TOKEN tidak valid atau kedaluwarsa (HTTP $status). Buat token baru di Vercel lalu perbarui GitHub Secret VERCEL_TOKEN (lihat $doc)."
     exit 1
     ;;
