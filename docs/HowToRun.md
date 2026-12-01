@@ -178,9 +178,11 @@ tersebut tidak men-deploy backend.
 
 Job `build` dan `deploy` diawali `scripts/p11/check-vercel-token.sh`, yang
 memanggil `GET https://api.vercel.com/v5/user/tokens/current` (token hanya di
-header, tidak pernah dicetak). Secret kosong, HTTP 401/403/410, atau error
-jaringan menggagalkan job dengan `::error::` yang jelas; token valid yang
-kedaluwarsa ≤ 7 hari lagi memunculkan `::warning::`. Token saat ini dibuat
+header, tidak pernah dicetak). Secret kosong, HTTP 401/410, atau HTTP 403
+dengan `invalidToken: true` menggagalkan job dengan `::error::` yang jelas.
+Status lain (mis. 404 bila metadata token tidak tersedia, atau error jaringan)
+hanya memunculkan `::warning::` dan perintah `vercel` berikutnya yang
+menentukan. Token valid yang kedaluwarsa ≤ 7 hari lagi memunculkan `::warning::`. Token saat ini dibuat
 ±19 Nov 2026 (30 hari) → **kedaluwarsa ±19 Des 2026**. Rotasi (owner saja):
 
 1. Vercel Dashboard → Account Settings → Tokens → *Create Token*: nama mis.
@@ -191,8 +193,9 @@ kedaluwarsa ≤ 7 hari lagi memunculkan `::warning::`. Token saat ini dibuat
    *Update secret* → tempel nilai baru.
 3. Actions → workflow P11 → jalankan ulang run `develop` terakhir (atau *Run
    workflow* pada `develop`).
-4. Verifikasi: langkah *Validate VERCEL_TOKEN* mencetak `VERCEL_TOKEN valid ...
-   kedaluwarsa <tanggal>`, lalu deploy Preview dan smoke hijau.
+4. Verifikasi: langkah *Validate VERCEL_TOKEN* lulus (mencetak `VERCEL_TOKEN
+   valid ... kedaluwarsa <tanggal>` atau peringatan metadata tidak tersedia),
+   lalu deploy Preview dan smoke hijau.
 5. Hapus token lama di Vercel, lalu perbarui tanggal kedaluwarsa di bagian ini
    dan di `docs/PROJECT_CONTEXT.md` §3.
 
