@@ -133,7 +133,7 @@ export default function WizardPage() {
               const isCurrent = stepNum === currentStep;
 
               return (
-                <div key={idx} className="flex flex-col items-center relative z-10">
+                <div key={idx} className="flex flex-col items-center relative z-10" aria-current={isCurrent ? 'step' : undefined}>
                   <div
                     className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
                       isCompleted
@@ -154,6 +154,7 @@ export default function WizardPage() {
                   >
                     {label}
                   </span>
+                  <span className="sr-only sm:hidden">{label}</span>
                 </div>
               );
             })}
