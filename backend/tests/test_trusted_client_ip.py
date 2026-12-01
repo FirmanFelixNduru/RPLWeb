@@ -568,6 +568,27 @@ class TestCorsPreviewOrigins(unittest.TestCase):
             module, "https://comparebuy-ba205mue1-firmanfelixnduru.vercel.app"
         ))
 
+    def test_allowed_origins_do_not_get_credentials_header(self):
+        """Issue #28: CORS allows the origin but never advertises credentials."""
+        from fastapi.testclient import TestClient
+
+        module = _load_isolated_main({
+            "ALLOWED_ORIGINS": "https://comparebuy-livid.vercel.app",
+            "ALLOWED_ORIGIN_REGEX": _PREVIEW_REGEX,
+        })
+        client = TestClient(module.app)
+        for origin in (
+            "https://comparebuy-livid.vercel.app",
+            "https://comparebuy-ba205mue1-firmanfelixnduru.vercel.app",
+        ):
+            with self.subTest(origin=origin):
+                resp = client.options(
+                    "/api/products",
+                    headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+                )
+                self.assertEqual(resp.headers.get("access-control-allow-origin"), origin)
+                self.assertNotIn("access-control-allow-credentials", resp.headers)
+
 
 if __name__ == "__main__":
     unittest.main()
