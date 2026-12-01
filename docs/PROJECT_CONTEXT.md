@@ -36,12 +36,12 @@ Workspace adalah sumber kebenaran; bila file ini berbeda dengan kode, ikuti kode
 | `v1.0`, `v1.0_dev`, `V1.1` | Arsip bukti P11; dibekukan, jangan dipakai untuk kerja baru | — |
 
 Rilis = PR `develop` → `main` (CI hijau + konfirmasi user) → tag `vX.Y.Z` + GitHub Release.
-Worktree Orca: `develop` di `C:/Users/HP/orca/workspaces/Rekayasa Perangkat Lunak/develop`.
+Kerja tim memakai worktree lokal yang ter-checkout di `develop`.
 
 ## 5. Aturan akun & akses
 
 - Owner repo: GitHub `FirmanFelixNduru`, git `user.name` = `Firman Felix Nduru`. Remote: `https://github.com/FirmanFelixNduru/RPLWeb.git`.
-- Mesin ini juga login `gh` sebagai `snatzzz` (bukan collaborator → push/PR ditolak 403). Akun aktif harus `FirmanFelixNduru` sebelum aksi GitHub.
-- `main` juga ter-checkout di worktree lain (`C:/KULIAH/Semester 3/Rekayasa Perangkat Lunak`); jangan checkout `main` di worktree ini.
+- Mesin lokal bisa memiliki akun `gh` lain yang login (bukan collaborator → push/PR ditolak 403). Akun aktif harus `FirmanFelixNduru` sebelum aksi GitHub.
+- `main` ter-checkout di worktree lokal lain; jangan checkout `main` di worktree `develop`.
 - Tanpa atribusi AI di commit/PR/issue/dokumen (tidak ada `Co-Authored-By`).
 - Secret (`VERCEL_TOKEN`, `DATABASE_URL`, env Render) hanya diisi manual oleh user di GitHub Secrets / Vercel / Render.

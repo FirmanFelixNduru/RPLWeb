@@ -49,7 +49,7 @@ feat/<issue>-<slug> | fix/... | refactor/... | docs/... | ci/...
 2. Backend: modul logika (`scoring.py`, `price_service.py`, `scraper.py`, `scrape_worker.py`), koneksi (`db.py`), dan data fallback 1.383 baris (`products.py`) tercecer di root `app/` (sebelum #20). `models.py` berisi skema Pydantic, sedangkan ORM di `entities/` (nama menyesatkan).
 3. **Backend tidak di-gate CI:** ±467 fungsi test hanya manual; test PostgreSQL di-skip tanpa DB.
 4. **Preview tidak terintegrasi backend:** origin preview tidak di-allow CORS, sehingga katalog memakai fallback.
-5. `VERCEL_TOKEN` kedaluwarsa **±19 Des 2026**. Repo belum punya `CLAUDE.md`. `gh` aktif masih `snatzzz` (push 403).
+5. `VERCEL_TOKEN` kedaluwarsa **±19 Des 2026**. Repo belum punya `CLAUDE.md`. `gh` aktif masih akun lain (push 403).
 
 **Backlog (urutan prioritas):**
 1. **[Tugas dosen] Arsitektur folder yang masuk akal + penjelasan.** Rapikan backend minimal: `models.py` → `schemas.py`, logika → `app/services/`, `db.py` → `app/core/db.py`, `products.py` → `app/data/fallback_catalog.py`. Tulis `docs/ARSITEKTUR.md`: pohon folder + fungsi tiap folder, diagram alur request (browser → Next.js → FastAPI → repository → PostgreSQL), **alasan** setiap pilihan, alternatif yang ditolak beserta alasannya, dan utang teknis (`ComparisonMatrix.js` 844 baris, data katalog ganda FE/BE, `scoring.py` bergantung pada data fallback).
