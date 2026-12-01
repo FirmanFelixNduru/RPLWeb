@@ -158,7 +158,7 @@ serta job summary. `build` (dan deploy) membutuhkan `unit-tests` dan
 Frontend P11 memakai [workflow GitHub Actions](../.github/workflows/p11.yml):
 unit test/lint ? build ? deploy prebuilt ? smoke commit/route/bundle.
 `frontend/vercel.json` menonaktifkan deployment langsung dari push Git.
-Push `v1.0_dev` menghasilkan preview; `V1.1`/`main` menghasilkan produksi.
+Push `develop` menghasilkan Preview; `main` menghasilkan produksi (`v1.0_dev`/`V1.1` adalah arsip P11).
 Konfigurasi secret, variable publik API, bukti gagal/hijau, dan rotasi token ada
 pada [laporan P11](p11/README.md). Backend Render dikelola terpisah; workflow
 tersebut tidak men-deploy backend.
@@ -187,7 +187,9 @@ Backend membaca dua variabel environment:
   Starlette dan **tidak boleh** dipakai; regex harus dibatasi pada nama proyek
   dan scope Vercel.
 
-Nilai yang direkomendasikan di Render (diisi manual oleh owner):
+Nilai yang direkomendasikan di Render (diisi manual oleh owner). `ALLOWED_ORIGINS`
+yang sudah ada di Render harus dipertahankan; tambahkan origin Production hanya
+bila belum ada (pisahkan dengan koma), jangan menimpa nilai lama:
 
 ```env
 ALLOWED_ORIGINS=https://comparebuy-livid.vercel.app
