@@ -589,6 +589,30 @@ class TestCorsPreviewOrigins(unittest.TestCase):
                 self.assertEqual(resp.headers.get("access-control-allow-origin"), origin)
                 self.assertNotIn("access-control-allow-credentials", resp.headers)
 
+    def test_invalid_regex_is_ignored_with_warning(self):
+        """Issue #44: an invalid ALLOWED_ORIGIN_REGEX must not turn requests into 500."""
+        from fastapi.testclient import TestClient
+
+        with self.assertLogs(level="WARNING") as logs:
+            module = _load_isolated_main({
+                "ALLOWED_ORIGINS": "https://comparebuy-livid.vercel.app",
+                "ALLOWED_ORIGIN_REGEX": "^https://(broken",
+            })
+        self.assertIsNone(module.ALLOWED_ORIGIN_REGEX)
+        self.assertTrue(any("ALLOWED_ORIGIN_REGEX" in line for line in logs.output))
+
+        resp = TestClient(module.app).get(
+            "/", headers={"Origin": "https://comparebuy-livid.vercel.app"}
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(self._preflight_allow_origin(
+            module, "https://comparebuy-ba205mue1-firmanfelixnduru.vercel.app"
+        ))
+        self.assertEqual(
+            self._preflight_allow_origin(module, "https://comparebuy-livid.vercel.app"),
+            "https://comparebuy-livid.vercel.app",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

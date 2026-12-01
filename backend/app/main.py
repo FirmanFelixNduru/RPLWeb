@@ -2,7 +2,9 @@
 CompareBuy — FastAPI Backend Entry Point
 """
 import asyncio
+import logging
 import os
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, status
@@ -12,6 +14,8 @@ from app.services import scrape_worker
 from app.core.db import is_db_connected, is_fallback_allowed
 from app.routers import catalog, scoring, compare, prices
 from app.security import RenderSchemeMiddleware
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -43,8 +47,16 @@ ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 # Optional anchored regex for this project's Vercel Preview deployments only.
-# Unset/empty means no regex (exact ALLOWED_ORIGINS matching only).
+# Unset/empty or invalid means no regex (exact ALLOWED_ORIGINS matching only).
 ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip() or None
+if ALLOWED_ORIGIN_REGEX is not None:
+    try:
+        re.compile(ALLOWED_ORIGIN_REGEX)
+    except re.error as exc:
+        logger.warning(
+            "Ignoring invalid ALLOWED_ORIGIN_REGEX %r: %s", ALLOWED_ORIGIN_REGEX, exc
+        )
+        ALLOWED_ORIGIN_REGEX = None
 
 app.add_middleware(
     CORSMiddleware,
