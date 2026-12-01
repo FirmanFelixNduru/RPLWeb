@@ -486,12 +486,12 @@ export default function ComparisonMatrix({
       ) : null}
 
       {/* Comparison Table Container */}
-      <div className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+      <div role="region" aria-label="Tabel perbandingan spesifikasi, gulir horizontal untuk melihat semua produk" tabIndex={0} className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400">
         <table className="w-full text-left border-collapse">
           {/* Header Row with Product Cards */}
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
-              <th className="sticky left-0 z-20 p-4 sm:p-6 w-52 min-w-[200px] align-top text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+              <th className="sticky left-0 z-20 p-4 sm:p-6 w-[120px] sm:w-52 min-w-[120px] sm:min-w-[200px] align-top text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                 Spesifikasi & Sektor Penilai
               </th>
               {products.map((p) => (

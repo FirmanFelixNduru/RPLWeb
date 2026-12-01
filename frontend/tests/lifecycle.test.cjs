@@ -1093,3 +1093,31 @@ describe('TabValue Product Identity & Lifecycle', () => {
     assert.equal(h.getState(0), null, 'Unmounted component must not update pricingData');
   });
 });
+
+describe('UI-05 (#33): comparison matrix on narrow screens', () => {
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { PRODUCTS } = loadSource('data/products.js');
+  const ComparisonMatrix = loadSource('components/compare/ComparisonMatrix.js', {
+    'next/link': { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
+    '@/context/CompareContext': { useCompare: () => ({ removeFromCompare() {}, openProductModal() {} }) },
+  }).default;
+  const products = [PRODUCTS[1], PRODUCTS[0]];
+  const html = renderToStaticMarkup(React.createElement(ComparisonMatrix, { products, highlights: [] }));
+
+  test('horizontal scroll container is a labelled, keyboard-focusable region with visible focus', () => {
+    const container = html.match(/<div role="region"[^>]*>/)?.[0];
+    assert.ok(container, 'scroll container must expose role="region"');
+    assert.match(container, /aria-label="Tabel perbandingan spesifikasi[^"]+"/);
+    assert.match(container, /tabindex="0"/);
+    assert.match(container, /overflow-x-auto/);
+    assert.match(container, /focus-visible:outline-indigo-600/);
+  });
+
+  test('sticky label column is 120px on mobile, 200px from sm, and column order is preserved', () => {
+    const header = html.match(/<th class="sticky left-0[^"]*"/)?.[0];
+    assert.match(header, / min-w-\[120px\] sm:min-w-\[200px\] /);
+    const first = html.indexOf(products[0].name);
+    const second = html.indexOf(products[1].name);
+    assert.ok(first > -1 && second > first, 'products must render in the requested column order');
+  });
+});
