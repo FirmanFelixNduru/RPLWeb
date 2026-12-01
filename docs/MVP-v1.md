@@ -33,11 +33,11 @@ MVP (*Minimum Viable Product*) Version 1 CompareBuy berfokus pada penguatan dan 
 ```
 
 ### Fitur 1: Weighted Dynamic Scoring Engine (SPK/MCDA)
-* **Lokasi Kode:** [`backend/app/scoring.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/app/scoring.py) & [`backend/app/models.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/app/models.py)
+* **Lokasi Kode:** `backend/app/scoring.py` & `backend/app/models.py`
 * **Deskripsi:** Sistem Pendukung Keputusan (*Multi-Criteria Decision Analysis*) yang mengevaluasi produk berdasarkan preferensi pengguna. Mengkalkulasi skor tertimbang dari 8 dimensi (*performance, camera, battery, display, build quality, value, audio, software*), menerapkan *scenario boost* (misal: gaming, fotografi, pelajar), serta memberikan bonus/penalti anggaran (*budget modifier*) dan menghasilkan narasi rekomendasi transparan (*why this product*).
 
 ### Fitur 2: Side-by-Side Comparison Matrix & Auto-Highlighting Engine
-* **Lokasi Kode:** [`backend/app/routers/compare.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/app/routers/compare.py)
+* **Lokasi Kode:** `backend/app/routers/compare.py`
 * **Deskripsi:** Engine perbandingan spesifikasi 2 hingga 4 produk secara berdampingan. Menggunakan algoritma *regex extraction* untuk membedah data spesifikasi tekstual ke representasi numerik dan menentukan spesifikasi terbaik (*auto-highlighting*) dengan aturan *Higher-is-Better* (RAM, baterai, refresh rate) dan *Lower-is-Better* (bobot perangkat dan harga produk).
 
 ---
@@ -61,7 +61,7 @@ flowchart LR
 |---|---|
 | **1. Brief** | Menganalisis kebutuhan engine scoring rekomendasi gadget. Memastikan perhitungan matematis tidak bias, vektor bobot selalu valid 1.0, dan penanganan input boundary pada anggaran belanja. |
 | **2. Plan** | Merancang 6 kategori pengujian unit test (44 test cases): normalisasi vektor bobot, skenario boost, kalkulasi modifier budget, perhitungan skor & ranking terurut, generasi teks narasi, serta validasi skema Pydantic. Diajukan dan disetujui mahasiswa. |
-| **3. Build** | - Mengimplementasikan `@model_validator(mode="after")` di `WizardInput` ([`models.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/app/models.py)) untuk mencegah `budget_max < budget_min` dan membatasi prioritas 1–5.<br>- Membuat test suite komprehensif di [`backend/tests/test_scoring.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/tests/test_scoring.py). |
+| **3. Build** | - Mengimplementasikan `@model_validator(mode="after")` di `WizardInput` (`models.py`) untuk mencegah `budget_max < budget_min` dan membatasi prioritas 1–5.<br>- Membuat test suite komprehensif di `backend/tests/test_scoring.py`. |
 | **4. Verify** | Menjalankan pengujian terminal: `.venv\Scripts\python.exe -m unittest tests.test_scoring -v`. Seluruh 44 test cases dinyatakan **PASSED** dalam waktu 0.125 detik tanpa error. |
 | **5. Commit** | **Hash:** `8e25f8e`<br>**Pesan Commit:** `feat(scoring): add unit tests for Weighted Dynamic Scoring Engine (MVP v1 Feature 1)` |
 
@@ -72,8 +72,8 @@ flowchart LR
 | Tahap | Aktivitas & Rincian Teknis |
 |---|---|
 | **1. Brief** | Menganalisis kebutuhan matriks komparasi produk di endpoint `POST /api/compare`. Fitur harus mengekstrak angka dari berbagai satuan (mAh, MP, Hz, gram, Rupiah) dan menandai produk unggulan pada setiap baris spesifikasi. |
-| **2. Plan** | Merancang skenario test matrix (49 test cases) di [`backend/tests/test_compare.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/tests/test_compare.py) meliputi ekstraksi regex, pemetaan *higher/lower-is-better*, determinasi pemenang, integrasi endpoint HTTP, dan struktur respons *highlight*. |
-| **3. Build** | - **Review Mahasiswa:** Mahasiswa menginstruksikan bahwa field `price` harus diperlakukan sebagai *lower-is-better* (harga lebih murah = lebih baik).<br>- **Refactor:** Memperbarui `_higher_is_better()` di [`compare.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/app/routers/compare.py) untuk menyertakan `"price"`.<br>- **Refactor:** Menghapus duplikasi validasi ID duplikat di handler `compare.py` karena telah ditangani di layer request parsing oleh `@field_validator` Pydantic.<br>- **Build Tests:** Menulis 49 test cases di `backend/tests/test_compare.py`. |
+| **2. Plan** | Merancang skenario test matrix (49 test cases) di `backend/tests/test_compare.py` meliputi ekstraksi regex, pemetaan *higher/lower-is-better*, determinasi pemenang, integrasi endpoint HTTP, dan struktur respons *highlight*. |
+| **3. Build** | - **Review Mahasiswa:** Mahasiswa menginstruksikan bahwa field `price` harus diperlakukan sebagai *lower-is-better* (harga lebih murah = lebih baik).<br>- **Refactor:** Memperbarui `_higher_is_better()` di `compare.py` untuk menyertakan `"price"`.<br>- **Refactor:** Menghapus duplikasi validasi ID duplikat di handler `compare.py` karena telah ditangani di layer request parsing oleh `@field_validator` Pydantic.<br>- **Build Tests:** Menulis 49 test cases di `backend/tests/test_compare.py`. |
 | **4. Verify** | Menjalankan pengujian: `.venv\Scripts\python.exe -m unittest tests.test_compare -v`. Mengatasi penyesuaian ekspektasi status code (422 Pydantic vs 400 handler). Verifikasi ulang: 49/49 PASSED. Full regression check (Fitur 1 + 2): **93/93 PASSED** dalam 0.353 detik. |
 | **5. Commit** | **Hash:** `2af3ced`<br>**Pesan Commit:** `feat(compare): add unit tests & refactor auto-highlighting engine (MVP v1 Feature 2)` |
 
@@ -136,12 +136,12 @@ Bagian ini dirancang khusus sebagai panduan argumentasi dan tanya-jawab saat pre
 
 ### 2. Apa yang Direview dan Diubah oleh Mahasiswa?
 * **Injeksi Validasi Domain Logika pada Pydantic:**
-  Mahasiswa menambahkan `@model_validator(mode="after")` pada `WizardInput` di [`models.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/app/models.py) untuk memastikan:
+  Mahasiswa menambahkan `@model_validator(mode="after")` pada `WizardInput` di `models.py` untuk memastikan:
   1. `budget_max >= budget_min`. Jika `budget_max < budget_min`, sistem melempar `ValueError` deskriptif.
   2. Nilai prioritas dibatasi secara ketat hanya pada rentang integer 1 sampai 5 (`1 <= priority <= 5`).
   3. Dimensi prioritas divalidasi terhadap *whitelist* 8 dimensi yang sah (`performance`, `camera`, `battery`, `display`, `build_quality`, `value`, `audio`, `software`).
 * **Koreksi Logika Bisnis Komparasi Harga (*Critical Bug Catch*):**
-  Pada saat meninjau implementasi Fitur 2, mahasiswa menemukan bahwa fungsi `_higher_is_better` di [`compare.py`](file:///c:/KULIAH/Semester%203/Rekayasa%20Perangkat%20Lunak/backend/app/routers/compare.py) hanya mengecualikan `"weight"`. Akibatnya, produk dengan harga **paling mahal** akan ditandai sebagai pemenang perbandingan harga. Mahasiswa menginstruksikan penambahan `"price"` ke dalam tuple *lower-is-better*, sehingga produk **termurah** yang berhak memenangkan penyorotan (*highlight*).
+  Pada saat meninjau implementasi Fitur 2, mahasiswa menemukan bahwa fungsi `_higher_is_better` di `compare.py` hanya mengecualikan `"weight"`. Akibatnya, produk dengan harga **paling mahal** akan ditandai sebagai pemenang perbandingan harga. Mahasiswa menginstruksikan penambahan `"price"` ke dalam tuple *lower-is-better*, sehingga produk **termurah** yang berhak memenangkan penyorotan (*highlight*).
 * **Penetapan Toleransi Floating-Point:**
   Mahasiswa menetapkan batas toleransi matematis `delta=1e-6` dalam pengujian normalisasi bobot `sum(weights) == 1.0` untuk mencegah *floating-point arithmetic precision issues* pada Python.
 
