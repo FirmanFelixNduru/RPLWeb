@@ -37,15 +37,22 @@ app = FastAPI(
 # ──────────────────────────────────────────────
 # CORS — Allow frontend origins
 # ──────────────────────────────────────────────
-ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
+# Optional anchored regex for this project's Vercel Preview deployments only.
+# Unset/empty means no regex (exact ALLOWED_ORIGINS matching only).
+ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip() or None
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS + [
         "http://localhost:3000",
         "http://localhost:3001",
-        "https://*.vercel.app",
     ],
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
