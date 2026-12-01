@@ -68,7 +68,7 @@ export default function Navbar() {
                     </span>
                   )}
 
-                  {link.counter !== null && (
+                  {link.counter != null && (
                     <span className="inline-flex items-center justify-center w-5 h-5 text-xs font-bold rounded-full bg-indigo-600 text-white">
                       {link.counter}
                     </span>
@@ -127,7 +127,7 @@ export default function Navbar() {
                   <Icon className="w-5 h-5" />
                   <span>{link.label}</span>
                 </div>
-                {link.counter !== null && (
+                {link.counter != null && (
                   <span className="w-6 h-6 flex items-center justify-center text-xs font-bold rounded-full bg-indigo-600 text-white">
                     {link.counter}
                   </span>

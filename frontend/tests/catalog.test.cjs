@@ -1647,3 +1647,27 @@ test('API helper dan fallback lokal menangani per_page: 100 dengan mempertahanka
   assert.equal(resFallback.products.length, PRODUCTS.length);
   assert.equal(resFallback.total, PRODUCTS.length);
 });
+
+// UI-04 (#31): badge counter navbar hanya untuk link yang benar-benar punya counter.
+function navbarMarkup(compareList, menuOpen) {
+  const Navbar = loadSource('components/layout/Navbar.js', {
+    react: { ...React, useState: (initial) => [menuOpen ?? initial, () => {}] },
+    'next/link': { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
+    'next/navigation': { usePathname: () => '/' },
+    '@/components/ui/ThemeToggle': { __esModule: true, default: () => null },
+    '@/context/CompareContext': { useCompare: () => ({ compareList }) },
+  }).default;
+  return renderToStaticMarkup(React.createElement(Navbar));
+}
+const counterBadges = (html) => [...html.matchAll(/rounded-full bg-indigo-600 text-white">(.*?)<\/span>/g)].map((m) => m[1]);
+
+test('navbar tidak merender lingkaran counter kosong pada link tanpa counter', () => {
+  assert.deepEqual(counterBadges(navbarMarkup([], false)), []);
+  assert.deepEqual(counterBadges(navbarMarkup([], true)), []);
+});
+
+test('navbar hanya menampilkan counter Bandingkan di desktop dan menu mobile', () => {
+  const items = [product('sm-001'), product('sm-002')];
+  assert.deepEqual(counterBadges(navbarMarkup(items, false)), ['2']);
+  assert.deepEqual(counterBadges(navbarMarkup(items, true)), ['2', '2']);
+});
