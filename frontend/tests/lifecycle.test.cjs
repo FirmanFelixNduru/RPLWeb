@@ -137,6 +137,46 @@ describe('Post-deploy regression: stored comparison and asynchronous results', (
     await new Promise(setImmediate);
     assert.equal(h.getState(0), null);
   });
+
+  test('add-product dropdown exposes its state, stays in the mobile gutter and closes on Escape', () => {
+    const listeners = new Map();
+    const document = {
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type, fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+    };
+    const h = createHarness('app/compare/page', {}, {
+      '@/context/CompareContext': { useCompare: () => ({ compareList: [{ id: 'sm-001' }], clearCompare() {}, addToCompare() {} }) },
+      '@/lib/api': { compareProducts: () => new Promise(() => {}) },
+    }, { document, console: { error() {} } });
+    const find = (node, predicate) => {
+      if (!React.isValidElement(node)) return null;
+      if (predicate(node)) return node;
+      for (const child of React.Children.toArray(node.props.children)) {
+        const match = find(child, predicate);
+        if (match) return match;
+      }
+      return null;
+    };
+    const trigger = () => find(h.tree, (el) => el.props['aria-controls'] === 'add-product-dropdown');
+    const menu = () => find(h.tree, (el) => el.props.id === 'add-product-dropdown');
+    assert.equal(trigger().props['aria-expanded'], false);
+    assert.equal(menu(), null);
+    trigger().props.onClick();
+    h.rerender();
+    assert.equal(trigger().props['aria-expanded'], true);
+    assert.match(menu().props.className, /left-4 right-4 sm:left-auto sm:right-0/);
+    let focused = false;
+    h.refs[0].current = { focus: () => { focused = true; } };
+    listeners.get('keydown')({ key: 'Enter' });
+    h.rerender();
+    assert.equal(trigger().props['aria-expanded'], true);
+    listeners.get('keydown')({ key: 'Escape' });
+    h.rerender();
+    assert.equal(trigger().props['aria-expanded'], false);
+    assert.equal(focused, true);
+    assert.equal(listeners.has('keydown'), false);
+    h.unmount();
+  });
 });
 
 function createHarness(ComponentPath, initialProps = {}, overrides = {}, globals = {}, initialStates = {}, filterEffects = () => true) {
