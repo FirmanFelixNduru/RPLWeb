@@ -100,7 +100,7 @@ export default function WizardResults({ results = [], onReset, wizardInput }) {
       {topPick && (
         <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-indigo-900 via-indigo-950 to-slate-950 text-white shadow-2xl shadow-indigo-950/40 border border-indigo-700/50 overflow-hidden">
           {/* Decorative badge */}
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider shadow-lg">
+          <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider shadow-lg">
             <Trophy className="w-3.5 h-3.5" />
             <span>Pilihan Nomor 1</span>
           </div>
@@ -128,7 +128,7 @@ export default function WizardResults({ results = [], onReset, wizardInput }) {
                 <h3 className="text-xl sm:text-3xl font-black text-white mt-0.5">
                   {topPick.product.name}
                 </h3>
-                <div className="flex items-center gap-3 mt-2">
+                <div className="flex flex-wrap items-center gap-3 mt-2">
                   <PriceTag price={topPick.product.price} size="lg" className="text-white" />
                   <ScoreBadge score={topPick.total_score} size="md" showLabel={true} />
                   <span className="text-xs font-semibold text-indigo-200">
