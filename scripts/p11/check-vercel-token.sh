@@ -52,11 +52,12 @@ case "$status" in
     exit 1
     ;;
   000)
-    echo "::error::Validasi VERCEL_TOKEN gagal: Vercel API tidak dapat dihubungi (jaringan/timeout). Jalankan ulang workflow; bila berulang, cek https://www.vercel-status.com."
-    exit 1
+    echo "::warning::Vercel API tidak dapat dihubungi (jaringan/timeout); validasi VERCEL_TOKEN dilewati, perintah vercel berikutnya yang menentukan."
+    exit 0
     ;;
   *)
-    echo "::error::Validasi VERCEL_TOKEN gagal: Vercel API mengembalikan HTTP $status. Jalankan ulang workflow; bila berulang, cek token dan https://www.vercel-status.com (lihat $doc)."
-    exit 1
+    # Mis. HTTP 404: endpoint metadata tidak tersedia untuk token ini walau token valid.
+    echo "::warning::Metadata VERCEL_TOKEN tidak tersedia (HTTP $status); validasi dilewati, perintah vercel berikutnya yang menentukan."
+    exit 0
     ;;
 esac
