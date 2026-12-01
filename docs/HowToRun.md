@@ -208,9 +208,10 @@ Backend membaca dua variabel environment:
   `http://localhost:3001` selalu diizinkan untuk pengembangan.
 - `ALLOWED_ORIGIN_REGEX` (opsional): regex ber-anchor untuk origin Preview Vercel
   proyek ini. Bila kosong/tidak diset, tidak ada regex dan hanya origin persis
-  yang diizinkan. Wildcard seperti `https://*.vercel.app` tidak didukung
-  Starlette dan **tidak boleh** dipakai; regex harus dibatasi pada nama proyek
-  dan scope Vercel.
+  yang diizinkan. Regex yang tidak valid diabaikan (diperlakukan seperti
+  tidak diset) dan backend menulis peringatan ke log. Wildcard seperti
+  `https://*.vercel.app` tidak didukung Starlette dan **tidak boleh** dipakai;
+  regex harus dibatasi pada nama proyek dan scope Vercel.
 
 Nilai yang direkomendasikan di Render (diisi manual oleh owner). `ALLOWED_ORIGINS`
 yang sudah ada di Render harus dipertahankan; tambahkan origin Production hanya
