@@ -165,14 +165,46 @@ tersebut tidak men-deploy backend.
 
 - Database gagal: periksa koneksi, migrasi, dan readiness `/health`; produksi
   mengembalikan 503 alih-alih fallback katalog backend.
-- CORS: pastikan origin frontend tepat ada di `ALLOWED_ORIGINS`; restart backend.
-  Preview Vercel belum tentu termasuk origin yang diizinkan.
+- CORS: pastikan origin frontend tepat ada di `ALLOWED_ORIGINS` atau cocok dengan
+  `ALLOWED_ORIGIN_REGEX` (lihat subbagian berikut); restart backend.
 - Katalog fallback frontend: periksa request API, URL publik saat build, respons
   HTTP, serta CORS. Fallback bukan bukti integrasi backend berhasil.
 - Harga fallback: periksa `source`; respons backend fallback tidak memakai
   timestamp tangkapan live. Bentuk metadata fallback frontend dapat berbeda.
 - Port terpakai: periksa proses milik server proyek dan hentikan hanya instance
   yang memang Anda jalankan; jangan menghentikan proses lain tanpa identifikasi.
+
+### CORS backend (Render)
+
+Backend membaca dua variabel environment:
+
+- `ALLOWED_ORIGINS`: daftar origin persis, dipisah koma (spasi dan entri kosong
+  diabaikan). Default `http://localhost:3000`; `http://localhost:3000` dan
+  `http://localhost:3001` selalu diizinkan untuk pengembangan.
+- `ALLOWED_ORIGIN_REGEX` (opsional): regex ber-anchor untuk origin Preview Vercel
+  proyek ini. Bila kosong/tidak diset, tidak ada regex dan hanya origin persis
+  yang diizinkan. Wildcard seperti `https://*.vercel.app` tidak didukung
+  Starlette dan **tidak boleh** dipakai; regex harus dibatasi pada nama proyek
+  dan scope Vercel.
+
+Nilai yang direkomendasikan di Render (diisi manual oleh owner):
+
+```env
+ALLOWED_ORIGINS=https://comparebuy-livid.vercel.app
+ALLOWED_ORIGIN_REGEX=^https://comparebuy-[a-z0-9]+-firmanfelixnduru\.vercel\.app$
+```
+
+URL Preview yang dibuat `vercel deploy --prebuilt` berbentuk
+`https://comparebuy-<hash>-firmanfelixnduru.vercel.app` dan berubah tiap deploy,
+sehingga regex di atas yang dipakai, bukan daftar URL. Origin Vercel lain
+(proyek atau scope berbeda) tetap ditolak. Cek dengan preflight:
+
+```bash
+curl -si -X OPTIONS -H "Origin: https://comparebuy-<hash>-firmanfelixnduru.vercel.app" \
+  -H "Access-Control-Request-Method: GET" https://comparebuy-api.onrender.com/api/products
+```
+
+Respons yang benar berisi header `access-control-allow-origin` dengan origin tersebut.
 
 Lihat [indeks dokumentasi](README.md), [deskripsi aplikasi](deskripsi-aplikasi.md),
 [hasil QA terdahulu](qa/README.md), dan [bukti rilis P11](p11/README.md).
