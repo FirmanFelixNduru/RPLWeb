@@ -174,6 +174,28 @@ tersebut tidak men-deploy backend.
 - Port terpakai: periksa proses milik server proyek dan hentikan hanya instance
   yang memang Anda jalankan; jangan menghentikan proses lain tanpa identifikasi.
 
+### Rotasi VERCEL_TOKEN
+
+Job `build` dan `deploy` diawali `scripts/p11/check-vercel-token.sh`, yang
+memanggil `GET https://api.vercel.com/v5/user/tokens/current` (token hanya di
+header, tidak pernah dicetak). Secret kosong, HTTP 401/403/410, atau error
+jaringan menggagalkan job dengan `::error::` yang jelas; token valid yang
+kedaluwarsa ≤ 7 hari lagi memunculkan `::warning::`. Token saat ini dibuat
+±19 Nov 2026 (30 hari) → **kedaluwarsa ±19 Des 2026**. Rotasi (owner saja):
+
+1. Vercel Dashboard → Account Settings → Tokens → *Create Token*: nama mis.
+   `comparebuy-github-actions`, scope = akun/team pemilik proyek `comparebuy`,
+   pilih masa berlaku (catat tanggalnya). Salin nilai sekali; jangan tempel di
+   issue, commit, chat, atau log.
+2. GitHub repo → Settings → Secrets and variables → Actions → `VERCEL_TOKEN` →
+   *Update secret* → tempel nilai baru.
+3. Actions → workflow P11 → jalankan ulang run `develop` terakhir (atau *Run
+   workflow* pada `develop`).
+4. Verifikasi: langkah *Validate VERCEL_TOKEN* mencetak `VERCEL_TOKEN valid ...
+   kedaluwarsa <tanggal>`, lalu deploy Preview dan smoke hijau.
+5. Hapus token lama di Vercel, lalu perbarui tanggal kedaluwarsa di bagian ini
+   dan di `docs/PROJECT_CONTEXT.md` §3.
+
 ### CORS backend (Render)
 
 Backend membaca dua variabel environment:

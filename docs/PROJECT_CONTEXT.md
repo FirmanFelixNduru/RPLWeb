@@ -21,7 +21,7 @@ Workspace adalah sumber kebenaran; bila file ini berbeda dengan kode, ikuti kode
 
 - Build CI pernah menanam placeholder `[SENSITIVE]` sebagai `NEXT_PUBLIC_API_URL` → katalog produksi diam-diam fallback. Diperbaiki PR #19 + `scripts/p11/verify-build.cjs` memeriksa bundle. Pelajaran: smoke HTTP tidak cukup, cek bundle + browser.
 - Preview (`v1.0_dev`) memakai fallback katalog karena origin preview tidak di-allow CORS backend.
-- `VERCEL_TOKEN` (GitHub Secret) berumur 30 hari sejak ±19 Nov 2026 → **kedaluwarsa ±19 Des 2026**.
+- `VERCEL_TOKEN` (GitHub Secret) berumur 30 hari sejak ±19 Nov 2026 → **kedaluwarsa ±19 Des 2026**. CI memvalidasinya di awal `build`/`deploy` (#23); rotasi: `docs/HowToRun.md#rotasi-vercel_token`.
 - `main` di-force-push sekali (29 Nov 2026) hanya untuk menghapus trailer atribusi; isi tidak berubah.
 - Branch `feat/sec-001-nextjs-16` dan `fix/post-deploy-bugs` sudah ter-merge ke `main` (tidak ada commit unik).
 

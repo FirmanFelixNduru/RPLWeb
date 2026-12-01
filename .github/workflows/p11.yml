@@ -112,6 +112,9 @@ jobs:
       NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
     steps:
       - uses: actions/checkout@v4
+      - name: Validate VERCEL_TOKEN before any vercel command
+        shell: bash
+        run: bash scripts/p11/check-vercel-token.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -157,6 +160,9 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Validate VERCEL_TOKEN before any vercel command
+        shell: bash
+        run: bash scripts/p11/check-vercel-token.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 24
