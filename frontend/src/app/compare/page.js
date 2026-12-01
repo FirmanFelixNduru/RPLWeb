@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Scale, Plus, Trash2, Loader2 } from 'lucide-react';
 import { useCompare } from '@/context/CompareContext';
 import { compareProducts } from '@/lib/api';
@@ -12,6 +12,19 @@ export default function ComparePage() {
   const [comparisonData, setComparisonData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showAddDropdown, setShowAddDropdown] = useState(false);
+  const addButtonRef = useRef(null);
+
+  // Esc closes the add-product dropdown and returns focus to its trigger.
+  useEffect(() => {
+    if (!showAddDropdown) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setShowAddDropdown(false);
+      addButtonRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showAddDropdown]);
 
   // Fetch comparison data whenever compareList changes
   useEffect(() => {
@@ -74,10 +87,13 @@ export default function ComparePage() {
           )}
 
           {compareList.length < 4 && (
-            <div className="relative">
+            <div className="sm:relative">
               <button
+                ref={addButtonRef}
                 type="button"
                 onClick={() => setShowAddDropdown(!showAddDropdown)}
+                aria-expanded={showAddDropdown}
+                aria-controls="add-product-dropdown"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition-all"
               >
                 <Plus className="w-4 h-4" />
@@ -86,7 +102,7 @@ export default function ComparePage() {
 
               {/* Add Dropdown */}
               {showAddDropdown && (
-                <div className="absolute right-0 mt-2 w-72 max-h-80 overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-50 animate-slide-up">
+                <div id="add-product-dropdown" className="absolute left-4 right-4 sm:left-auto sm:right-0 mt-2 sm:w-72 max-h-80 overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-50 animate-slide-up">
                   <span className="text-[11px] font-bold text-slate-400 px-3 py-1.5 block uppercase tracking-wider">
                     Pilih Produk untuk Ditambahkan:
                   </span>
