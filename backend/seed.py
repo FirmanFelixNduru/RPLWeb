@@ -1,6 +1,6 @@
 """
 CompareBuy — Repeatable Database Seeder
-Seeds PostgreSQL from the curated 20-product catalog in app/products.py.
+Seeds PostgreSQL from the curated 20-product catalog in app/data/fallback_catalog.py.
 Idempotent: safe to run multiple times without creating duplicates.
 """
 import os
@@ -9,13 +9,13 @@ import sys
 # Ensure backend directory is in path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from app.db import engine, SessionLocal
+from app.core.db import engine, SessionLocal
 from app.entities import (
     Brand, Product, ProductSpecs, ReviewSentiment,
     WarrantyInfo, Tag, ProductTag, Marketplace,
     MarketplaceLink
 )
-from app.products import PRODUCTS
+from app.data.fallback_catalog import PRODUCTS
 
 
 def seed_database():
@@ -27,7 +27,7 @@ def seed_database():
 
     db = SessionLocal()
     try:
-        print(f"[SEED] Seeding {len(PRODUCTS)} curated products from app/products.py...")
+        print(f"[SEED] Seeding {len(PRODUCTS)} curated products from app/data/fallback_catalog.py...")
 
         # 1. Ensure standard Marketplaces exist
         marketplaces_data = [

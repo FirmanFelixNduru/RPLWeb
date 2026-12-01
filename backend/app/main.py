@@ -8,8 +8,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import scrape_worker
-from app.db import is_db_connected, is_fallback_allowed
+from app.services import scrape_worker
+from app.core.db import is_db_connected, is_fallback_allowed
 from app.routers import catalog, scoring, compare, prices
 from app.security import RenderSchemeMiddleware
 
@@ -37,16 +37,23 @@ app = FastAPI(
 # ──────────────────────────────────────────────
 # CORS — Allow frontend origins
 # ──────────────────────────────────────────────
-ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
+# Optional anchored regex for this project's Vercel Preview deployments only.
+# Unset/empty means no regex (exact ALLOWED_ORIGINS matching only).
+ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip() or None
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS + [
         "http://localhost:3000",
         "http://localhost:3001",
-        "https://*.vercel.app",
     ],
-    allow_credentials=True,
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

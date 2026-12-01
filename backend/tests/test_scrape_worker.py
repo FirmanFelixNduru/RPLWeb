@@ -98,12 +98,12 @@ def _all_three_succeed_transport() -> httpx.MockTransport:
 def worker_t01_three_marketplaces_ok(product_id: str, product_name: str) -> list[dict]:
     """Runs production `scrape_marketplaces_worker` with offline MockTransport and audits child isolation."""
     # Verify inside the child process that DB modules and DB env vars are absent.
-    if "app.db" in sys.modules or "sqlalchemy" in sys.modules or "psycopg2" in sys.modules:
+    if "app.core.db" in sys.modules or "sqlalchemy" in sys.modules or "psycopg2" in sys.modules:
         raise RuntimeError("DB module leaked into child worker process")
     if "DATABASE_URL" in os.environ or "TEST_DATABASE_URL" in os.environ:
         raise RuntimeError("Database credentials leaked into child worker environment")
 
-    from app.scrape_worker import scrape_marketplaces_worker
+    from app.services.scrape_worker import scrape_marketplaces_worker
 
     offers = scrape_marketplaces_worker(
         product_id,
@@ -111,7 +111,7 @@ def worker_t01_three_marketplaces_ok(product_id: str, product_name: str) -> list
         transport_factory=_all_three_succeed_transport,
     )
     # Re-verify after running full httpx + BeautifulSoup scrape stack.
-    if "app.db" in sys.modules or "sqlalchemy" in sys.modules:
+    if "app.core.db" in sys.modules or "sqlalchemy" in sys.modules:
         raise RuntimeError("DB module imported during scrape_marketplaces_worker")
     return offers
 
@@ -148,7 +148,7 @@ def worker_t02_one_timeout_two_succeed(product_id: str, product_name: str) -> li
         async def aclose(self) -> None:
             closed_flags[self.idx] = True
 
-    from app.scrape_worker import scrape_marketplaces_worker
+    from app.services.scrape_worker import scrape_marketplaces_worker
 
     offers = scrape_marketplaces_worker(
         product_id,
@@ -295,14 +295,14 @@ def worker_t16_slow_after_startup(product_id: str, product_name: str) -> list[di
 # ──────────────────────────────────────────────────────────────────────
 class TestScrapeWorkerLifecycle(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        spec = importlib.util.find_spec("app.scrape_worker")
+        spec = importlib.util.find_spec("app.services.scrape_worker")
         self.assertIsNotNone(
             spec,
-            "SEC-008 AC-08 process isolation worker module app.scrape_worker is missing",
+            "SEC-008 AC-08 process isolation worker module app.services.scrape_worker is missing",
         )
-        self.sw = importlib.import_module("app.scrape_worker")
-        self.ps = importlib.import_module("app.price_service")
-        self.scraper = importlib.import_module("app.scraper")
+        self.sw = importlib.import_module("app.services.scrape_worker")
+        self.ps = importlib.import_module("app.services.price_service")
+        self.scraper = importlib.import_module("app.services.scraper")
 
     def tearDown(self) -> None:
         if hasattr(self.sw, "active_worker_pids"):
@@ -641,7 +641,7 @@ def worker_f05_audit_child_env(product_id: str, product_name: str) -> list[dict]
 def worker_rc01_three_marketplaces_profiled(product_id: str, product_name: str) -> list[dict]:
     """Deterministic 3-marketplace fixture worker (0 external network calls) for RC-01."""
     import httpx
-    from app.scrape_worker import scrape_marketplaces_worker
+    from app.services.scrape_worker import scrape_marketplaces_worker
 
     pages = {
         "tokopedia.com": (
@@ -693,9 +693,9 @@ def raw_entry_rc03_inspect_initial_spawn_env(
         )
         inherited = [k for k in forbidden_env if k in spawn_env]
         # Note: importing `tests.*` in test harness triggers `tests._db_guard` (which uses dotenv_values),
-        # whereas SQLAlchemy/psycopg2/app.db must NEVER be imported even in test harness, and production
-        # `app.scrape_worker` imports neither `tests` nor `dotenv` (verified in test_f05 & subprocess check).
-        forbidden_db_mods = {"app.db", "app.entities", "app.repositories", "sqlalchemy", "psycopg2"}
+        # whereas SQLAlchemy/psycopg2/app.core.db must NEVER be imported even in test harness, and production
+        # `app.services.scrape_worker` imports neither `tests` nor `dotenv` (verified in test_f05 & subprocess check).
+        forbidden_db_mods = {"app.core.db", "app.entities", "app.repositories", "sqlalchemy", "psycopg2"}
         imported_db = sorted(
             m for m in sys.modules if m in forbidden_db_mods or m.startswith(("sqlalchemy.", "psycopg2."))
         )
@@ -743,9 +743,9 @@ class TestScrapeWorkerHardening(unittest.IsolatedAsyncioTestCase):
     """SEC-008 Pre-Production Hardening tests for F-01, F-03, and F-05 with real `spawn` processes."""
 
     async def asyncSetUp(self) -> None:
-        self.sw = importlib.import_module("app.scrape_worker")
-        self.ps = importlib.import_module("app.price_service")
-        self.scraper = importlib.import_module("app.scraper")
+        self.sw = importlib.import_module("app.services.scrape_worker")
+        self.ps = importlib.import_module("app.services.price_service")
+        self.scraper = importlib.import_module("app.services.scraper")
 
     def tearDown(self) -> None:
         if hasattr(self.sw, "shutdown_default_supervisor_executor"):
@@ -1150,10 +1150,10 @@ class TestScrapeWorkerHardening(unittest.IsolatedAsyncioTestCase):
             "    opened.append(str(file))\n"
             "    return orig_open(file, *a, **kw)\n"
             "builtins.open = spy_open\n"
-            "import app.scrape_worker as sw\n"
+            "import app.services.scrape_worker as sw\n"
             "tx = lambda: httpx.MockTransport(lambda req: httpx.Response(200, text='<html></html>'))\n"
             "sw.scrape_marketplaces_worker('sm-001', 'Samsung Galaxy S24 Ultra', transport_factory=tx)\n"
-            "forbidden_mods = {'app.db', 'app.entities', 'app.repositories', 'sqlalchemy', 'psycopg2', 'dotenv'}\n"
+            "forbidden_mods = {'app.core.db', 'app.entities', 'app.repositories', 'sqlalchemy', 'psycopg2', 'dotenv'}\n"
             "leaked = sorted(m for m in sys.modules if m in forbidden_mods or m.startswith(('sqlalchemy.', 'psycopg2.', 'dotenv.')))\n"
             "dotenv_reads = [p for p in opened if p.replace('\\\\', '/').endswith('/.env') or p == '.env']\n"
             "assert not leaked, f'Forbidden modules imported: {leaked}'\n"

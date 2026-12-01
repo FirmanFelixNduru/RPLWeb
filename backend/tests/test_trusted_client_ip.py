@@ -266,7 +266,7 @@ class TestRenderSchemeMiddleware(unittest.TestCase):
     """Test matrix covering W2-SCH-01 through W2-SCH-14."""
 
     def setUp(self):
-        from app.db import get_db
+        from app.core.db import get_db
         from app.main import app
         from unittest.mock import MagicMock
         self._db_mock = MagicMock()
@@ -500,6 +500,94 @@ class TestRenderSchemeMiddleware(unittest.TestCase):
                 resp = client.get("/health")
                 self.assertEqual(resp.status_code, 200)
                 self.assertEqual(resp.json().get("status"), "ok")
+
+
+_PREVIEW_REGEX = r"^https://comparebuy-[a-z0-9]+-firmanfelixnduru\.vercel\.app$"
+
+
+def _load_isolated_main(env: dict[str, str]):
+    """Execute app/main.py under a private module name with the given env.
+
+    The shared ``app.main`` module (and its app) is left untouched; lifespan
+    does not run because TestClient is used without a context manager.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "_cors_isolated_main", Path(_BACKEND_DIR) / "app" / "main.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(os.environ, env):
+        spec.loader.exec_module(module)
+    return module
+
+
+class TestCorsPreviewOrigins(unittest.TestCase):
+    """Issue #22: Preview origins allowed only through an anchored, project-scoped regex."""
+
+    def _preflight_allow_origin(self, module, origin: str):
+        from fastapi.testclient import TestClient
+
+        resp = TestClient(module.app).options(
+            "/api/products",
+            headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+        )
+        return resp.headers.get("access-control-allow-origin")
+
+    def test_preview_regex_allows_only_this_project_preview(self):
+        module = _load_isolated_main({
+            "ALLOWED_ORIGINS": " https://comparebuy-livid.vercel.app , ,http://localhost:3000",
+            "ALLOWED_ORIGIN_REGEX": _PREVIEW_REGEX,
+        })
+        self.assertEqual(
+            module.ALLOWED_ORIGINS,
+            ["https://comparebuy-livid.vercel.app", "http://localhost:3000"],
+        )
+        preview = "https://comparebuy-ba205mue1-firmanfelixnduru.vercel.app"
+        self.assertEqual(self._preflight_allow_origin(module, preview), preview)
+        self.assertEqual(
+            self._preflight_allow_origin(module, "https://comparebuy-livid.vercel.app"),
+            "https://comparebuy-livid.vercel.app",
+        )
+        for foreign in (
+            "https://evil-comparebuy.vercel.app",
+            "https://other-project-abc-scope.vercel.app",
+            "https://comparebuy-ba205mue1-otherscope.vercel.app",
+            "https://comparebuy-ba205mue1-firmanfelixnduru.vercel.app.evil.com",
+        ):
+            with self.subTest(origin=foreign):
+                self.assertIsNone(self._preflight_allow_origin(module, foreign))
+
+    def test_unset_regex_means_exact_origins_only(self):
+        env = {k: v for k, v in os.environ.items() if k != "ALLOWED_ORIGIN_REGEX"}
+        with patch.dict(os.environ, env, clear=True):
+            module = _load_isolated_main({})
+        self.assertIsNone(module.ALLOWED_ORIGIN_REGEX)
+        self.assertNotIn("https://*.vercel.app", str(module.app.user_middleware))
+        self.assertIsNone(self._preflight_allow_origin(
+            module, "https://comparebuy-ba205mue1-firmanfelixnduru.vercel.app"
+        ))
+
+    def test_allowed_origins_do_not_get_credentials_header(self):
+        """Issue #28: CORS allows the origin but never advertises credentials."""
+        from fastapi.testclient import TestClient
+
+        module = _load_isolated_main({
+            "ALLOWED_ORIGINS": "https://comparebuy-livid.vercel.app",
+            "ALLOWED_ORIGIN_REGEX": _PREVIEW_REGEX,
+        })
+        client = TestClient(module.app)
+        for origin in (
+            "https://comparebuy-livid.vercel.app",
+            "https://comparebuy-ba205mue1-firmanfelixnduru.vercel.app",
+        ):
+            with self.subTest(origin=origin):
+                resp = client.options(
+                    "/api/products",
+                    headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+                )
+                self.assertEqual(resp.headers.get("access-control-allow-origin"), origin)
+                self.assertNotIn("access-control-allow-credentials", resp.headers)
 
 
 if __name__ == "__main__":

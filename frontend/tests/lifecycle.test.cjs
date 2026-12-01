@@ -137,6 +137,46 @@ describe('Post-deploy regression: stored comparison and asynchronous results', (
     await new Promise(setImmediate);
     assert.equal(h.getState(0), null);
   });
+
+  test('add-product dropdown exposes its state, stays in the mobile gutter and closes on Escape', () => {
+    const listeners = new Map();
+    const document = {
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type, fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+    };
+    const h = createHarness('app/compare/page', {}, {
+      '@/context/CompareContext': { useCompare: () => ({ compareList: [{ id: 'sm-001' }], clearCompare() {}, addToCompare() {} }) },
+      '@/lib/api': { compareProducts: () => new Promise(() => {}) },
+    }, { document, console: { error() {} } });
+    const find = (node, predicate) => {
+      if (!React.isValidElement(node)) return null;
+      if (predicate(node)) return node;
+      for (const child of React.Children.toArray(node.props.children)) {
+        const match = find(child, predicate);
+        if (match) return match;
+      }
+      return null;
+    };
+    const trigger = () => find(h.tree, (el) => el.props['aria-controls'] === 'add-product-dropdown');
+    const menu = () => find(h.tree, (el) => el.props.id === 'add-product-dropdown');
+    assert.equal(trigger().props['aria-expanded'], false);
+    assert.equal(menu(), null);
+    trigger().props.onClick();
+    h.rerender();
+    assert.equal(trigger().props['aria-expanded'], true);
+    assert.match(menu().props.className, /left-4 right-4 sm:left-auto sm:right-0/);
+    let focused = false;
+    h.refs[0].current = { focus: () => { focused = true; } };
+    listeners.get('keydown')({ key: 'Enter' });
+    h.rerender();
+    assert.equal(trigger().props['aria-expanded'], true);
+    listeners.get('keydown')({ key: 'Escape' });
+    h.rerender();
+    assert.equal(trigger().props['aria-expanded'], false);
+    assert.equal(focused, true);
+    assert.equal(listeners.has('keydown'), false);
+    h.unmount();
+  });
 });
 
 function createHarness(ComponentPath, initialProps = {}, overrides = {}, globals = {}, initialStates = {}, filterEffects = () => true) {
@@ -1091,5 +1131,33 @@ describe('TabValue Product Identity & Lifecycle', () => {
     await flushMicrotasks();
 
     assert.equal(h.getState(0), null, 'Unmounted component must not update pricingData');
+  });
+});
+
+describe('UI-05 (#33): comparison matrix on narrow screens', () => {
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { PRODUCTS } = loadSource('data/products.js');
+  const ComparisonMatrix = loadSource('components/compare/ComparisonMatrix.js', {
+    'next/link': { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
+    '@/context/CompareContext': { useCompare: () => ({ removeFromCompare() {}, openProductModal() {} }) },
+  }).default;
+  const products = [PRODUCTS[1], PRODUCTS[0]];
+  const html = renderToStaticMarkup(React.createElement(ComparisonMatrix, { products, highlights: [] }));
+
+  test('horizontal scroll container is a labelled, keyboard-focusable region with visible focus', () => {
+    const container = html.match(/<div role="region"[^>]*>/)?.[0];
+    assert.ok(container, 'scroll container must expose role="region"');
+    assert.match(container, /aria-label="Tabel perbandingan spesifikasi[^"]+"/);
+    assert.match(container, /tabindex="0"/);
+    assert.match(container, /overflow-x-auto/);
+    assert.match(container, /focus-visible:outline-indigo-600/);
+  });
+
+  test('sticky label column is 120px on mobile, 200px from sm, and column order is preserved', () => {
+    const header = html.match(/<th class="sticky left-0[^"]*"/)?.[0];
+    assert.match(header, / min-w-\[120px\] sm:min-w-\[200px\] /);
+    const first = html.indexOf(products[0].name);
+    const second = html.indexOf(products[1].name);
+    assert.ok(first > -1 && second > first, 'products must render in the requested column order');
   });
 });

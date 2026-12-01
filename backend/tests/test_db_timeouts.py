@@ -23,8 +23,8 @@ from tests._db_guard import enforce_safe_test_db_env
 enforce_safe_test_db_env()
 
 from sqlalchemy import create_engine, text, exc
-from app import db
-from app.db import (
+from app.core import db
+from app.core.db import (
     PG_CONNECT_TIMEOUT,
     PG_STATEMENT_TIMEOUT_MS,
     PG_IDLE_TRANSACTION_TIMEOUT_MS,

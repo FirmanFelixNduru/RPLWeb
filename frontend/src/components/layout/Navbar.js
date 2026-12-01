@@ -53,6 +53,7 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`relative flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
                     isActive
                       ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/40'
@@ -68,7 +69,7 @@ export default function Navbar() {
                     </span>
                   )}
 
-                  {link.counter !== null && (
+                  {link.counter != null && (
                     <span className="inline-flex items-center justify-center w-5 h-5 text-xs font-bold rounded-full bg-indigo-600 text-white">
                       {link.counter}
                     </span>
@@ -117,6 +118,7 @@ export default function Navbar() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`flex items-center justify-between px-4 py-3 rounded-xl text-base font-semibold ${
                   isActive
                     ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400'
@@ -127,7 +129,7 @@ export default function Navbar() {
                   <Icon className="w-5 h-5" />
                   <span>{link.label}</span>
                 </div>
-                {link.counter !== null && (
+                {link.counter != null && (
                   <span className="w-6 h-6 flex items-center justify-center text-xs font-bold rounded-full bg-indigo-600 text-white">
                     {link.counter}
                   </span>

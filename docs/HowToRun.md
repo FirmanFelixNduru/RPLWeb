@@ -115,52 +115,123 @@ $env:DATABASE_URL=''
 $env:TEST_DATABASE_URL=''
 $env:APP_ENV='test'
 $env:ALLOW_CATALOG_FALLBACK='true'
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -p 'test_*.py' -v
 ```
 
 Modul integrasi yang membutuhkan PostgreSQL dapat **SKIP**; laporkan jumlah
 skipped terpisah, jangan menyebut semuanya passed. Tidak ada jaminan jumlah
 backend tetap 228 seperti laporan MVP lama.
 
-Untuk integrasi, buat database PostgreSQL khusus, misalnya `comparebuy_test`,
-berbeda dari database development/production. Contoh pada terminal test:
+Untuk integrasi, buat database PostgreSQL khusus yang **kosong**, misalnya
+`comparebuy_test`, berbeda dari database development/production. Jangan jalankan
+`seed.py` ke database ini: `tests.test_catalog` menolak database yang sudah
+berisi produk/brand/tag. Contoh pada terminal test (sama seperti CI):
 
 ```powershell
+$env:PYTHONUTF8='1'
 $env:TEST_DATABASE_URL='postgresql://USER:PASSWORD@localhost:5432/comparebuy_test'
 $env:DATABASE_URL=$env:TEST_DATABASE_URL
-$env:APP_ENV='test'
-$env:ALLOW_CATALOG_FALLBACK='true'
 .\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe seed.py
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+$env:DATABASE_URL=''
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -p 'test_*.py'
 .\.venv\Scripts\python.exe -m tests.test_api
 ```
 
-Migrasi dan seed di atas menulis **hanya ke database test yang ditentukan**.
+Migrasi di atas menulis **hanya ke database test yang ditentukan**.
 `tests.test_catalog` menggunakan fixture transaksi rollback dan memerlukan
-`TEST_DATABASE_URL`; baca prasyarat modul tersebut. Skrip smoke API berada di
+`TEST_DATABASE_URL`; baca prasyarat modul tersebut. Dengan `TEST_DATABASE_URL`
+yang valid, hasil yang diharapkan adalah 0 failed dan 0 skipped. Skrip smoke API berada di
 `backend/tests/test_api.py`, bukan `backend/test_api.py`.
+
+### Backend di CI
+
+Job `backend-tests` di `.github/workflows/p11.yml` menjalankan suite yang sama
+pada Python 3.12 dengan service `postgres:18` lokal job (database
+`comparebuy_test`, password dummy `postgres`, bukan secret), lalu
+`alembic upgrade head` dan `unittest discover`. Job gagal bila ada test yang
+failed, error, **atau skipped**, dan mencetak `run/passed/failed/skipped` di log
+serta job summary. `build` (dan deploy) membutuhkan `unit-tests` dan
+`backend-tests` hijau.
 
 ## Deployment dan diagnosis
 
 Frontend P11 memakai [workflow GitHub Actions](../.github/workflows/p11.yml):
 unit test/lint ? build ? deploy prebuilt ? smoke commit/route/bundle.
 `frontend/vercel.json` menonaktifkan deployment langsung dari push Git.
-Push `v1.0_dev` menghasilkan preview; `V1.1`/`main` menghasilkan produksi.
+Push `develop` menghasilkan Preview; `main` menghasilkan produksi (`v1.0_dev`/`V1.1` adalah arsip P11).
 Konfigurasi secret, variable publik API, bukti gagal/hijau, dan rotasi token ada
 pada [laporan P11](p11/README.md). Backend Render dikelola terpisah; workflow
 tersebut tidak men-deploy backend.
 
 - Database gagal: periksa koneksi, migrasi, dan readiness `/health`; produksi
   mengembalikan 503 alih-alih fallback katalog backend.
-- CORS: pastikan origin frontend tepat ada di `ALLOWED_ORIGINS`; restart backend.
-  Preview Vercel belum tentu termasuk origin yang diizinkan.
+- CORS: pastikan origin frontend tepat ada di `ALLOWED_ORIGINS` atau cocok dengan
+  `ALLOWED_ORIGIN_REGEX` (lihat subbagian berikut); restart backend.
 - Katalog fallback frontend: periksa request API, URL publik saat build, respons
   HTTP, serta CORS. Fallback bukan bukti integrasi backend berhasil.
 - Harga fallback: periksa `source`; respons backend fallback tidak memakai
   timestamp tangkapan live. Bentuk metadata fallback frontend dapat berbeda.
 - Port terpakai: periksa proses milik server proyek dan hentikan hanya instance
   yang memang Anda jalankan; jangan menghentikan proses lain tanpa identifikasi.
+
+### Rotasi VERCEL_TOKEN
+
+Job `build` dan `deploy` diawali `scripts/p11/check-vercel-token.sh`, yang
+memanggil `GET https://api.vercel.com/v5/user/tokens/current` (token hanya di
+header, tidak pernah dicetak). Secret kosong, HTTP 401/410, atau HTTP 403
+dengan `invalidToken: true` menggagalkan job dengan `::error::` yang jelas.
+Status lain (mis. 404 bila metadata token tidak tersedia, atau error jaringan)
+hanya memunculkan `::warning::` dan perintah `vercel` berikutnya yang
+menentukan. Token valid yang kedaluwarsa ≤ 7 hari lagi memunculkan `::warning::`. Token saat ini dibuat
+±19 Nov 2026 (30 hari) → **kedaluwarsa ±19 Des 2026**. Rotasi (owner saja):
+
+1. Vercel Dashboard → Account Settings → Tokens → *Create Token*: nama mis.
+   `comparebuy-github-actions`, scope = akun/team pemilik proyek `comparebuy`,
+   pilih masa berlaku (catat tanggalnya). Salin nilai sekali; jangan tempel di
+   issue, commit, chat, atau log.
+2. GitHub repo → Settings → Secrets and variables → Actions → `VERCEL_TOKEN` →
+   *Update secret* → tempel nilai baru.
+3. Actions → workflow P11 → jalankan ulang run `develop` terakhir (atau *Run
+   workflow* pada `develop`).
+4. Verifikasi: langkah *Validate VERCEL_TOKEN* lulus (mencetak `VERCEL_TOKEN
+   valid ... kedaluwarsa <tanggal>` atau peringatan metadata tidak tersedia),
+   lalu deploy Preview dan smoke hijau.
+5. Hapus token lama di Vercel, lalu perbarui tanggal kedaluwarsa di bagian ini
+   dan di `docs/PROJECT_CONTEXT.md` §3.
+
+### CORS backend (Render)
+
+Backend membaca dua variabel environment:
+
+- `ALLOWED_ORIGINS`: daftar origin persis, dipisah koma (spasi dan entri kosong
+  diabaikan). Default `http://localhost:3000`; `http://localhost:3000` dan
+  `http://localhost:3001` selalu diizinkan untuk pengembangan.
+- `ALLOWED_ORIGIN_REGEX` (opsional): regex ber-anchor untuk origin Preview Vercel
+  proyek ini. Bila kosong/tidak diset, tidak ada regex dan hanya origin persis
+  yang diizinkan. Wildcard seperti `https://*.vercel.app` tidak didukung
+  Starlette dan **tidak boleh** dipakai; regex harus dibatasi pada nama proyek
+  dan scope Vercel.
+
+Nilai yang direkomendasikan di Render (diisi manual oleh owner). `ALLOWED_ORIGINS`
+yang sudah ada di Render harus dipertahankan; tambahkan origin Production hanya
+bila belum ada (pisahkan dengan koma), jangan menimpa nilai lama:
+
+```env
+ALLOWED_ORIGINS=https://comparebuy-livid.vercel.app
+ALLOWED_ORIGIN_REGEX=^https://comparebuy-[a-z0-9]+-firmanfelixnduru\.vercel\.app$
+```
+
+URL Preview yang dibuat `vercel deploy --prebuilt` berbentuk
+`https://comparebuy-<hash>-firmanfelixnduru.vercel.app` dan berubah tiap deploy,
+sehingga regex di atas yang dipakai, bukan daftar URL. Origin Vercel lain
+(proyek atau scope berbeda) tetap ditolak. Cek dengan preflight:
+
+```bash
+curl -si -X OPTIONS -H "Origin: https://comparebuy-<hash>-firmanfelixnduru.vercel.app" \
+  -H "Access-Control-Request-Method: GET" https://comparebuy-api.onrender.com/api/products
+```
+
+Respons yang benar berisi header `access-control-allow-origin` dengan origin tersebut.
 
 Lihat [indeks dokumentasi](README.md), [deskripsi aplikasi](deskripsi-aplikasi.md),
 [hasil QA terdahulu](qa/README.md), dan [bukti rilis P11](p11/README.md).

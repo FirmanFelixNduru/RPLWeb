@@ -5,7 +5,7 @@ Append-only marketplace price snapshots.
 from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session
-from app.db import SessionLocal
+from app.core.db import SessionLocal
 from app.entities import MarketplacePrice, Marketplace
 
 

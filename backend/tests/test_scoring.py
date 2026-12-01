@@ -2,7 +2,7 @@
 CompareBuy — Unit Tests: Weighted Dynamic Scoring Engine (MCDA)
 Fitur 1 – MVP Version 1
 
-Menguji fungsi-fungsi inti di backend/app/scoring.py secara terisolasi
+Menguji fungsi-fungsi inti di backend/app/services/scoring.py secara terisolasi
 tanpa memerlukan server, database, atau koneksi jaringan aktif.
 Menggunakan standar library unittest Python.
 """
@@ -20,13 +20,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from tests import _pretty  # noqa: F401  (format output [OK] ...)
 
 from app.main import app
-from app.db import get_db
+from app.core.db import get_db
 from app.repositories import catalog_repo
-from app.models import (
+from app.schemas import (
     WizardInput, UsageScenario, Product, ProductSpecs,
     ReviewSentiment, WarrantyInfo, ProductCategory
 )
-from app.scoring import (
+from app.services.scoring import (
     _build_weight_vector,
     _budget_modifier,
     _budget_fit_label,
@@ -340,7 +340,7 @@ class TestCalculateScores(unittest.TestCase):
         # Kita gunakan kategori valid tapi override produknya dengan mock
         from unittest.mock import patch
         wizard = _make_wizard(category="smartwatch")
-        with patch("app.scoring.get_products_by_category", return_value=[]):
+        with patch("app.services.scoring.get_products_by_category", return_value=[]):
             response = calculate_scores(wizard)
         self.assertEqual(len(response.results), 0,
             msg="Kategori tanpa produk harus mengembalikan list kosong")

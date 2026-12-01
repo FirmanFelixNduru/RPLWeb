@@ -36,14 +36,14 @@ import threading
 from time import monotonic
 from typing import Callable, Optional
 
-from app.models import MarketplacePrice
+from app.schemas import MarketplacePrice
 
 logger = logging.getLogger(__name__)
 
 _MP_CTX = multiprocessing.get_context("spawn")
 _ORIG_MP_PROCESS = _MP_CTX.Process
 _ORIG_MP_PIPE = _MP_CTX.Pipe
-_BACKEND_ROOT = str(Path(__file__).resolve().parents[1])
+_BACKEND_ROOT = str(Path(__file__).resolve().parents[2])
 
 PRICE_SCRAPE_MAX_CONCURRENT_ENV = "PRICE_SCRAPE_MAX_CONCURRENT"
 # shortcut: provisional safeguard (NOT container-optimal; target container RAM/vCPU/replicas unspecified in repo).
@@ -285,7 +285,7 @@ async def _scrape_all_marketplaces_async(
     *,
     transport_factory: Optional[Callable] = None,
 ) -> list[dict]:
-    from app.scraper import HEADERS, TIMEOUT, _parse_listing
+    from app.services.scraper import HEADERS, TIMEOUT, _parse_listing
 
     encoded_q = product_name.replace(" ", "+")
     specs = (
@@ -411,7 +411,7 @@ def _worker_entry(
 # ──────────────────────────────────────────────────────────────────────
 def validate_worker_payload(raw_bytes: bytes) -> list[MarketplacePrice]:
     """Validate untrusted JSON bytes from the disposable worker into `MarketplacePrice` models."""
-    from app.scraper import is_valid_marketplace_url
+    from app.services.scraper import is_valid_marketplace_url
 
     if not isinstance(raw_bytes, (bytes, bytearray)) or len(raw_bytes) == 0:
         raise ScrapeWorkerError("Empty IPC payload from scrape worker")
@@ -1105,7 +1105,7 @@ async def run_isolated_scrape_flight(
         raise asyncio.CancelledError from None
     except asyncio.CancelledError:
         effective_cancel.set()
-        from app.scraper import _drain_task
+        from app.services.scraper import _drain_task
 
         await _drain_task(sup_future)
         if not sup_future.cancelled():

@@ -21,19 +21,19 @@ from tests._db_guard import enforce_safe_test_db_env
 
 enforce_safe_test_db_env()
 
-from app import scraper
-from app.db import get_db
+from app.services import scraper
+from app.core.db import get_db
 from app.main import app
-from app.models import MarketplacePrice, PriceResponse
+from app.schemas import MarketplacePrice, PriceResponse
 from app.routers import prices
 from app.security import check_price_rate_limit
 from app.security.rate_limiter import price_rate_limiter
 
 
 def load_scrape_worker(testcase: unittest.TestCase):
-    spec = importlib.util.find_spec("app.scrape_worker")
-    testcase.assertIsNotNone(spec, "SEC-008 AC-08 worker module app.scrape_worker is missing")
-    return importlib.import_module("app.scrape_worker")
+    spec = importlib.util.find_spec("app.services.scrape_worker")
+    testcase.assertIsNotNone(spec, "SEC-008 AC-08 worker module app.services.scrape_worker is missing")
+    return importlib.import_module("app.services.scrape_worker")
 
 
 def scraped_offer(marketplace="Tokopedia", price=19_499_000, url="https://www.tokopedia.com/search?q=sm-001"):
@@ -71,10 +71,10 @@ def mock_marketplaces(stack, value=None):
 class TestPriceCache(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.assertIsNotNone(
-            importlib.util.find_spec("app.price_service"),
+            importlib.util.find_spec("app.services.price_service"),
             "SEC-008 cache orchestration wrapper is missing",
         )
-        self.service = importlib.import_module("app.price_service")
+        self.service = importlib.import_module("app.services.price_service")
         self.sw = load_scrape_worker(self)
         self.cache = self.service.PriceCache()
         price_rate_limiter.reset()
@@ -516,7 +516,7 @@ class TestPriceCache(unittest.IsolatedAsyncioTestCase):
 class TestPriceEndpoint(unittest.TestCase):
     def setUp(self):
         self.assertTrue(hasattr(prices, "price_cache"), "Endpoint cache wrapper is missing")
-        self.service = importlib.import_module("app.price_service")
+        self.service = importlib.import_module("app.services.price_service")
         self.sw = load_scrape_worker(self)
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
@@ -911,7 +911,7 @@ class TestDatabaseSafetyGuard(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import tests, app.db as db; assert db.engine is None and db.SessionLocal is None; print('GUARD_SUBPROCESS_OK')",
+                "import tests, app.core.db as db; assert db.engine is None and db.SessionLocal is None; print('GUARD_SUBPROCESS_OK')",
             ],
             cwd=str(backend_dir),
             env=env,
@@ -971,7 +971,7 @@ class TestPreProductionHardening(unittest.IsolatedAsyncioTestCase):
     """SEC-008 Pre-Production Hardening unit & endpoint tests for F-01, F-02, F-04, F-07, and F-08."""
 
     async def asyncSetUp(self):
-        self.service = importlib.import_module("app.price_service")
+        self.service = importlib.import_module("app.services.price_service")
         self.sw = load_scrape_worker(self)
         price_rate_limiter.reset()
 

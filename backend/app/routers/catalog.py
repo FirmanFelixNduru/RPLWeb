@@ -7,10 +7,10 @@ from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Literal, Optional
 from sqlalchemy.orm import Session
 
-from app.models import Product, CatalogResponse, ProductCategory
-from app.db import get_db, is_fallback_allowed
+from app.schemas import Product, CatalogResponse, ProductCategory
+from app.core.db import get_db, is_fallback_allowed
 from app.repositories import catalog_repo
-from app.products import (
+from app.data.fallback_catalog import (
     get_all_products, get_product_by_id as get_fallback_product,
     search_products, get_unique_brands, get_unique_tags
 )

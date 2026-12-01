@@ -2,7 +2,7 @@
 CompareBuy — Unit Tests: Resilient Marketplace Price Monitoring & Fallback Engine
 Fitur 4 – MVP Version 1
 
-Menguji backend/app/scraper.py secara terisolasi. Seluruh akses jaringan dan
+Menguji backend/app/services/scraper.py secara terisolasi. Seluruh akses jaringan dan
 penyimpanan snapshot database di-mock sehingga tes deterministik dan offline.
 Menggunakan standar library unittest Python.
 """
@@ -18,9 +18,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from tests import _pretty  # noqa: F401  (format output [OK] ...)
 
 import httpx
-from app.models import MarketplacePrice
-from app import scraper
-from app.scraper import (
+from app.schemas import MarketplacePrice
+from app.services import scraper
+from app.services.scraper import (
     FALLBACK_PRICES,
     get_live_prices,
     is_valid_marketplace_url,
@@ -264,7 +264,7 @@ class TestPriceParser(unittest.TestCase):
 
     def test_parse_standard_rupiah_formats(self):
         """Format standar Rp, titik ribuan, atau koma desimal diparsing dengan benar."""
-        from app.scraper import parse_marketplace_price
+        from app.services.scraper import parse_marketplace_price
         self.assertEqual(parse_marketplace_price("Rp 21.999.000"), 21999000)
         self.assertEqual(parse_marketplace_price("Rp21999000"), 21999000)
         self.assertEqual(parse_marketplace_price("21.999.000"), 21999000)
@@ -273,13 +273,13 @@ class TestPriceParser(unittest.TestCase):
 
     def test_parse_price_range_takes_lower_bound(self):
         """Rentang harga mengambil batas bawah yang valid."""
-        from app.scraper import parse_marketplace_price
+        from app.services.scraper import parse_marketplace_price
         self.assertEqual(parse_marketplace_price("Rp 4.500.000 - Rp 5.000.000"), 4500000)
         self.assertEqual(parse_marketplace_price("3.500.000 - 4.000.000"), 3500000)
 
     def test_reject_installments(self):
         """Format cicilan bulanan ditolak demi mencegah misleading low price."""
-        from app.scraper import parse_marketplace_price
+        from app.services.scraper import parse_marketplace_price
         self.assertIsNone(parse_marketplace_price("Rp 1.500.000 / bln"))
         self.assertIsNone(parse_marketplace_price("Rp 500.000 /bulan"))
         self.assertIsNone(parse_marketplace_price("Cicilan Rp 350.000 / bln"))
@@ -287,7 +287,7 @@ class TestPriceParser(unittest.TestCase):
 
     def test_reject_irrelevant_accessories_in_title(self):
         """Aksesoris seperti casing, kabel, strap, tempered glass ditolak saat validasi judul."""
-        from app.scraper import parse_marketplace_price
+        from app.services.scraper import parse_marketplace_price
         # Judul aksesoris ditolak
         self.assertIsNone(parse_marketplace_price("Rp 150.000", title="Casing Silicone Samsung S24 Ultra"))
         self.assertIsNone(parse_marketplace_price("Rp 85.000", title="Tempered Glass iPhone 15 Pro Max"))
@@ -301,13 +301,13 @@ class TestPriceParser(unittest.TestCase):
 
     def test_reject_out_of_bounds_prices(self):
         """Harga di luar batas wajar (< 50.000 atau > 150.000.000) ditolak."""
-        from app.scraper import parse_marketplace_price
+        from app.services.scraper import parse_marketplace_price
         self.assertIsNone(parse_marketplace_price("Rp 15.000"))
         self.assertIsNone(parse_marketplace_price("Rp 250.000.000"))
 
     def test_invalid_and_empty_inputs(self):
         """Input kosong atau bukan angka menghasilkan None."""
-        from app.scraper import parse_marketplace_price
+        from app.services.scraper import parse_marketplace_price
         self.assertIsNone(parse_marketplace_price(""))
         self.assertIsNone(parse_marketplace_price(None))
         self.assertIsNone(parse_marketplace_price("Stok Habis"))

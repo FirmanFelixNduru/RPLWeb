@@ -8,11 +8,11 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models import WizardInput, ScoringResponse
-from app.scoring import calculate_scores
-from app.db import get_db, is_fallback_allowed
+from app.schemas import WizardInput, ScoringResponse
+from app.services.scoring import calculate_scores
+from app.core.db import get_db, is_fallback_allowed
 from app.repositories import catalog_repo
-from app.products import get_products_by_category as get_fallback_products_by_category
+from app.data.fallback_catalog import get_products_by_category as get_fallback_products_by_category
 
 logger = logging.getLogger(__name__)
 

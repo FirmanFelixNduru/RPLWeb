@@ -31,7 +31,7 @@ import sys
 # Ensure backend root is on sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.db import Base, DATABASE_URL
+from app.core.db import Base, DATABASE_URL
 import app.entities  # load all models into Base.metadata
 
 target_metadata = Base.metadata
