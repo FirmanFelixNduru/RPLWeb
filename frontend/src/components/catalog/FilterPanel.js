@@ -3,6 +3,7 @@
 import React from 'react';
 import { Check, Filter, RotateCcw } from 'lucide-react';
 import { CATEGORIES } from '@/data/products';
+import { PRICE_RANGES } from './catalogUrlState';
 
 export default function FilterPanel({
   selectedCategory,
@@ -18,13 +19,7 @@ export default function FilterPanel({
   availableBrands = null,
   totalFound = 0,
 }) {
-  const priceRanges = [
-    { label: 'Semua Budget', min: 0, max: null },
-    { label: '< Rp 5 Juta', min: 0, max: 5000000 },
-    { label: 'Rp 5 - 15 Juta', min: 5000000, max: 15000000 },
-    { label: 'Rp 15 - 25 Juta', min: 15000000, max: 25000000 },
-    { label: '> Rp 25 Juta', min: 25000000, max: null },
-  ];
+  const priceRanges = PRICE_RANGES;
 
   return (
     <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-sm">
