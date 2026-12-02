@@ -246,7 +246,7 @@ export default function WizardPage() {
                     >
                       <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
                       <span>
-                        Server rekomendasi tidak dapat dijangkau. Hasil ini dihitung lokal dari data katalog cadangan. Periksa kembali harga dan detail produk sebelum mengambil keputusan.
+                        Layanan rekomendasi tidak tersedia atau menolak sementara. Hasil ini dihitung lokal dari data katalog cadangan. Periksa kembali harga dan detail produk sebelum mengambil keputusan.
                       </span>
                     </div>
                   </div>

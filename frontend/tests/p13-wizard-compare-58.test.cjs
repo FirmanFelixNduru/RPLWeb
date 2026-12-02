@@ -69,7 +69,7 @@ test('P13 #58 wizard: hasil fallback menampilkan banner role=status', async () =
   const h = await submitWizard(async () => ({ results: [], source: 'fallback' }));
   const banner = statusBox(h.tree);
   assert.ok(banner, 'banner fallback harus tampil');
-  assert.match(text(banner), /dihitung lokal dari data katalog cadangan/);
+  assert.match(text(banner), /tidak tersedia atau menolak sementara.*dihitung lokal dari data katalog cadangan/);
 });
 
 test('P13 #58 wizard: hasil dari server tidak menampilkan banner', async () => {
@@ -107,7 +107,7 @@ function comparePage(compareProducts, list) {
 test('P13 #58 compare: hasil fallback menampilkan banner role=status', async () => {
   const h = comparePage(async (ids) => ({ products: ids.map((id) => ({ id })), highlights: [], source: 'fallback' }));
   await h.settle();
-  assert.match(text(statusBox(h.tree)), /dihitung lokal dari data katalog cadangan/);
+  assert.match(text(statusBox(h.tree)), /tidak tersedia atau menolak sementara.*dihitung lokal dari data katalog cadangan/);
 });
 
 test('P13 #58 compare: hasil dari server tidak menampilkan banner', async () => {
