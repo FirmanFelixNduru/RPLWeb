@@ -16,6 +16,7 @@ from app.entities import (
     MarketplaceLink
 )
 from app.data.fallback_catalog import PRODUCTS
+from app.repositories.external_review_repo import seed_external_reviews
 
 
 def seed_database():
@@ -193,6 +194,10 @@ def seed_database():
                             url=mkt_url
                         )
                         db.add(link_entity)
+
+        # 9. Curated external reviews (idempotent upsert by id)
+        stats = seed_external_reviews(db)
+        print(f"[SEED] External reviews: {stats}")
 
         db.commit()
         print("[SUCCESS] Database seeding completed successfully without duplicates!")
