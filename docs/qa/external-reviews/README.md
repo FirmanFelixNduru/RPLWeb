@@ -12,7 +12,7 @@ tidak bisa diatur); lebar efektif 358 px.
 | Tautan sumber di modal | 4 tautan, semua `target="_blank"`, `rel="noopener noreferrer"`, `https://` |
 | Ringkasan Perbandingan | 2 tautan per produk (GSMArena + YouTube), area sentuh min 44 px |
 | Light dan dark | Kedua mode diperiksa (screenshot di bawah) |
-| Teks panjang (judul, kutipan GSMArena 270 karakter) | Membungkus, tidak memotong |
+| Teks panjang (judul, kutipan terpanjang 277 karakter) | Membungkus, tidak memotong |
 
 Keterbatasan: fokus keyboard hanya diberi lewat skrip, sehingga outline tidak terlihat
 di screenshot; kelas `focus-visible:outline` ada di kode. Kontras tidak diukur dengan alat.
