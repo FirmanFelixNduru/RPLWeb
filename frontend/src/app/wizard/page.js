@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { ArrowRight, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import { scoreRecommendations } from '@/lib/api';
 import StepCategory from '@/components/wizard/StepCategory';
-import StepBudget from '@/components/wizard/StepBudget';
+import StepBudget, { getDefaultBudget } from '@/components/wizard/StepBudget';
 import StepScenario from '@/components/wizard/StepScenario';
 import StepPriority from '@/components/wizard/StepPriority';
 import WizardResults from '@/components/wizard/WizardResults';
@@ -182,6 +182,9 @@ export default function WizardPage() {
                 onSelect={(cat) => {
                   if (cat !== category) {
                     setCategory(cat);
+                    const budget = getDefaultBudget(cat);
+                    setBudgetMin(budget.min); // Budget mengikuti kategori: preset tengah
+                    setBudgetMax(budget.max);
                     setScenarios([]); // Auto-reset scenarios to avoid cross-category conflicts
                     setScenarioError('');
                   }
