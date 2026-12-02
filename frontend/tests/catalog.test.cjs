@@ -487,7 +487,7 @@ test('removing budget changes only budget state and moves focus to the existing 
   assert.deepEqual(focusCalls, [true]);
   const cleared = catalogTree(Array.from(PRODUCTS), { ...states, 5: calls[0][1] });
   assert.equal(budgetRemoveButton(cleared), undefined);
-  for (const label of ['Hapus filter kategori: smartphone', 'Hapus filter merek: Samsung', 'Hapus filter pencarian']) {
+  for (const label of ['Hapus filter kategori: Smartphone', 'Hapus filter merek: Samsung', 'Hapus filter pencarian']) {
     assert.ok(findElements(cleared, (node) => node.props['aria-label'] === label).length);
   }
   const panel = findElements(cleared, (node) => typeof node.type === 'function' && node.props.onSelectSort)[0];
@@ -670,7 +670,7 @@ test('mobile toggle, close control and filter chips have names and preserve exis
   assert.equal(toggle.props['aria-expanded'], true);
   assert.ok(findElements(tree, (node) => node.props.id === toggle.props['aria-controls']).length > 0);
   findElements(tree, (node) => node.props['aria-label'] === 'Tutup filter dan pengurutan')[0].props.onClick();
-  for (const name of ['Hapus filter kategori: smartphone', 'Hapus filter merek: Samsung', 'Hapus filter pencarian']) {
+  for (const name of ['Hapus filter kategori: Smartphone', 'Hapus filter merek: Samsung', 'Hapus filter pencarian']) {
     findElements(tree, (node) => node.props['aria-label'] === name)[0].props.onClick();
   }
   assert.deepEqual(calls, [[7, false], [3, ''], [4, ''], [2, '']]);
