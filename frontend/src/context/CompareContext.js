@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const MAX_COMPARE = 4;
+const STORAGE_KEY = 'comparebuy_dock';
 
 export function sanitizeCompareList(items) {
   if (!Array.isArray(items)) return [];
@@ -14,6 +15,17 @@ export function sanitizeCompareList(items) {
     seen.add(item.id);
     return true;
   }).slice(0, MAX_COMPARE);
+}
+
+// Baca ulang dock dari storage (tab lain bisa mengubahnya). Bila storage kosong
+// atau tidak terbaca, pakai `fallback`.
+function readStoredList(fallback) {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? sanitizeCompareList(JSON.parse(saved)) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 const CompareContext = createContext({
@@ -53,36 +65,51 @@ export function CompareProvider({ children }) {
     };
   }, []);
 
+  // Sinkronkan dock saat tab lain mengubah localStorage.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onStorage = (event) => {
+      if (event.key !== null && event.key !== STORAGE_KEY) return;
+      setCompareList(readStoredList([]));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const saveToStorage = (items) => {
     try {
-      localStorage.setItem('comparebuy_dock', JSON.stringify(items));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch (e) {
       console.warn('Failed to save compare dock items:', e);
     }
   };
 
+  const commit = (items) => {
+    setCompareList(items);
+    saveToStorage(items);
+  };
+
+  // Selalu mulai dari isi storage terbaru agar perubahan tab lain tidak tertimpa.
   const addToCompare = (product) => {
-    if (compareList.some((p) => p.id === product.id)) {
+    const current = readStoredList(compareList);
+    if (current.some((p) => p.id === product.id)) {
       // Already in list, remove it (toggle behavior)
-      removeFromCompare(product.id);
+      commit(current.filter((p) => p.id !== product.id));
       return false;
     }
 
-    if (compareList.length >= MAX_COMPARE) {
+    if (current.length >= MAX_COMPARE) {
+      setCompareList(current);
       alert(`Maksimal perbandingan adalah ${MAX_COMPARE} produk sekaligus. Hapus salah satu produk terlebih dahulu.`);
       return false;
     }
 
-    const updated = [...compareList, product];
-    setCompareList(updated);
-    saveToStorage(updated);
+    commit([...current, product]);
     return true;
   };
 
   const removeFromCompare = (productId) => {
-    const updated = compareList.filter((p) => p.id !== productId);
-    setCompareList(updated);
-    saveToStorage(updated);
+    commit(readStoredList(compareList).filter((p) => p.id !== productId));
   };
 
   const isInCompare = (productId) => {
