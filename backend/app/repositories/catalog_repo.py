@@ -16,6 +16,11 @@ from app.schemas import (
 )
 
 
+def _escape_like(value: str) -> str:
+    """Escape LIKE wildcards so user input is matched literally (escape char: backslash)."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _entity_to_pydantic(entity: ProductEntity) -> ProductModel:
     """Map SQLAlchemy ProductEntity to Pydantic Product schema."""
     specs_data = entity.specs.specifications if entity.specs else {}
@@ -92,6 +97,9 @@ def get_catalog_products(
     per_page: int = 20
 ) -> tuple[list[ProductModel], int]:
     """Query catalog products from PostgreSQL with search, filtering, and sorting."""
+    search = search.strip() if search else search
+    brand = brand.strip() if brand else brand
+
     query = db.query(ProductEntity).filter(ProductEntity.is_active.is_(True))
     query = query.options(
         joinedload(ProductEntity.brand),
@@ -106,7 +114,7 @@ def get_catalog_products(
         query = query.filter(ProductEntity.category == category)
 
     if brand:
-        query = query.join(ProductEntity.brand).filter(Brand.name.ilike(brand))
+        query = query.join(ProductEntity.brand).filter(Brand.name.ilike(_escape_like(brand), escape="\\"))
 
     if min_price is not None:
         query = query.filter(ProductEntity.price >= min_price)
@@ -115,20 +123,20 @@ def get_catalog_products(
         query = query.filter(ProductEntity.price <= max_price)
 
     if search:
-        search_term = f"%{search}%"
+        search_term = f"%{_escape_like(search)}%"
         query = query.join(ProductEntity.brand).filter(
             or_(
-                ProductEntity.name.ilike(search_term),
-                Brand.name.ilike(search_term),
-                ProductEntity.description.ilike(search_term),
-                ProductEntity.tags.any(Tag.name.ilike(search_term))
+                ProductEntity.name.ilike(search_term, escape="\\"),
+                Brand.name.ilike(search_term, escape="\\"),
+                ProductEntity.description.ilike(search_term, escape="\\"),
+                ProductEntity.tags.any(Tag.name.ilike(search_term, escape="\\"))
             )
         )
 
     if tags:
         tag_list = [t.strip().lower() for t in tags.split(",") if t.strip()]
         for tag_name in tag_list:
-            query = query.filter(ProductEntity.tags.any(Tag.name.ilike(tag_name)))
+            query = query.filter(ProductEntity.tags.any(Tag.name.ilike(_escape_like(tag_name), escape="\\")))
 
     entities = query.all()
     models = [_entity_to_pydantic(e) for e in entities]
@@ -139,7 +147,7 @@ def get_catalog_products(
     elif sort_by == "price_desc":
         models.sort(key=lambda p: p.price, reverse=True)
     elif sort_by == "name":
-        models.sort(key=lambda p: p.name)
+        models.sort(key=lambda p: p.name.casefold())
     else:  # "score"
         models.sort(
             key=lambda p: (

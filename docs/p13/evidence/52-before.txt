@@ -1,0 +1,5 @@
+# Sebelum: production https://comparebuy-api.onrender.com (2026-12-02T02:51Z)
+GET /api/products?search=a%00b
+  -> HTTP 503 {"detail": "Database service unavailable"}
+GET /api/products?brand=%00
+  -> HTTP 503 {"detail": "Database service unavailable"}
