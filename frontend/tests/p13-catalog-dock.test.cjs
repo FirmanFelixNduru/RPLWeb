@@ -5,12 +5,13 @@ const loadSource = require('./helpers/load-source.cjs');
 
 const item = (id, price = 1000000) => ({ id, name: `Produk ${id}`, price });
 
-// Minimal hook runtime: real useState/useEffect semantics for one mounted component.
+// Minimal hook runtime: real useState/useRef/useMemo/useEffect (with deps) semantics for one mounted component.
 function mountHooks(render) {
   const states = [];
+  const refs = [];
   const effects = [];
-  const cleanups = [];
   let stateCursor = 0;
+  let refCursor = 0;
   let effectCursor = 0;
   let dirty = false;
   const react = {
@@ -24,29 +25,42 @@ function mountHooks(render) {
         states[index] = next;
       }];
     },
-    useEffect: (setup) => {
+    useRef: (initial) => {
+      const index = refCursor++;
+      if (!refs[index]) refs[index] = { current: initial };
+      return refs[index];
+    },
+    useMemo: (compute) => compute(),
+    useEffect: (setup, deps) => {
       const index = effectCursor++;
-      if (!effects[index]) effects[index] = setup;
+      const prev = effects[index];
+      if (!prev || !deps || deps.some((value, at) => !Object.is(value, prev.deps[at]))) {
+        effects[index] = { setup, deps, pending: true, cleanup: prev?.cleanup };
+      }
     },
   };
   let tree;
   function rerender() {
-    // React re-renders immediately after a state update made during render.
+    // React re-renders immediately after a state update made during render or in an effect.
     for (let pass = 0; pass === 0 || (dirty && pass < 25); pass++) {
       dirty = false;
       stateCursor = 0;
+      refCursor = 0;
       effectCursor = 0;
       tree = render(react);
+      effects.forEach((effect) => {
+        if (!effect.pending) return;
+        effect.pending = false;
+        effect.cleanup?.();
+        effect.cleanup = effect.setup();
+      });
     }
-    effects.forEach((setup, index) => {
-      if (setup && !cleanups[index]) cleanups[index] = { cleanup: setup() };
-    });
     return tree;
   }
   rerender();
   return {
     rerender,
-    unmount: () => cleanups.forEach((entry) => entry?.cleanup?.()),
+    unmount: () => effects.forEach((effect) => effect.cleanup?.()),
   };
 }
 
@@ -383,4 +397,182 @@ test('#57 catalog: active-filter badge shows the clean category label', () => {
   assert.equal(remove.props['aria-label'], 'Hapus filter kategori: TWS / Audio');
   const laptop = findAll(pageTree(CATALOG, { 3: 'laptop' }), (node) => node.type === 'span' && textOf(node).startsWith('Kategori:'))[0];
   assert.match(textOf(laptop), /^Kategori: Laptop/);
+});
+
+// ---- #59 catalog URL state ----
+const urlState = () => loadSource('components/catalog/catalogUrlState.js', {}, { URLSearchParams });
+const plain = (state) => ({
+  q: state.searchQuery, c: state.selectedCategory, b: state.selectedBrand,
+  min: state.selectedPriceRange.min, max: state.selectedPriceRange.max, s: state.sortBy,
+});
+
+test('#59 url: valid parameters are parsed into catalog state', () => {
+  const { parseCatalogParams } = urlState();
+  assert.deepEqual(plain(parseCatalogParams('?kategori=laptop&merek=Lenovo&harga=5000000-15000000&cari=thinkpad&urut=price_asc')),
+    { q: 'thinkpad', c: 'laptop', b: 'Lenovo', min: 5000000, max: 15000000, s: 'price_asc' });
+  assert.deepEqual(plain(parseCatalogParams('harga=25000000-&urut=name')).max, null);
+  assert.equal(parseCatalogParams('harga=25000000-').selectedPriceRange.label, '> Rp 25 Juta');
+  assert.deepEqual(plain(parseCatalogParams('')), { q: '', c: '', b: '', min: 0, max: null, s: 'score' });
+});
+
+test('#59 url: invalid values are ignored one by one and the rest is kept', () => {
+  const { parseCatalogParams } = urlState();
+  const parsed = plain(parseCatalogParams('?kategori=mobil&urut=random&harga=1-2&cari=%20%20&merek=%20%20&x=1'));
+  assert.deepEqual(parsed, { q: '', c: '', b: '', min: 0, max: null, s: 'score' });
+  const mixed = plain(parseCatalogParams('?kategori=tablet&urut=hack&harga=abc&harga=0-5000000'));
+  assert.equal(mixed.c, 'tablet');
+  assert.equal(mixed.s, 'score');
+  assert.equal(mixed.max, null, 'only the first harga value counts');
+  assert.equal(plain(parseCatalogParams(`cari=${'a'.repeat(300)}`)).q.length, 100);
+});
+
+test('#59 url: serialization omits defaults, trims search (fix #11) and round-trips', () => {
+  const { parseCatalogParams, serializeCatalogParams, PRICE_RANGES } = urlState();
+  const defaults = parseCatalogParams('');
+  assert.equal(serializeCatalogParams(defaults), '');
+  assert.equal(serializeCatalogParams({ ...defaults, searchQuery: '   ' }), '');
+  assert.equal(serializeCatalogParams({ ...defaults, searchQuery: '  Galaxy S24 ' }), 'cari=Galaxy+S24');
+  const full = { searchQuery: 'Galaxy S24', selectedCategory: 'smartphone', selectedBrand: 'Samsung',
+    selectedPriceRange: PRICE_RANGES[3], sortBy: 'price_desc' };
+  const query = serializeCatalogParams(full);
+  assert.equal(query, 'kategori=smartphone&merek=Samsung&harga=15000000-25000000&cari=Galaxy+S24&urut=price_desc');
+  assert.deepEqual(plain(parseCatalogParams(query)), plain(full));
+  assert.equal(serializeCatalogParams({ ...defaults, selectedPriceRange: PRICE_RANGES[4] }), 'harga=25000000-');
+});
+
+test('#59 url: findBrand matches case-insensitively inside the category only', () => {
+  const { findBrand } = urlState();
+  assert.equal(findBrand(CATALOG, '', 'samsung'), 'Samsung');
+  assert.equal(findBrand(CATALOG, 'smartphone', 'SAMSUNG'), 'Samsung');
+  assert.equal(findBrand(CATALOG, 'laptop', 'Samsung'), '');
+  assert.equal(findBrand(CATALOG, '', 'Nokia'), '');
+});
+
+// Mounts the real catalog page with a fake browser (location + history + popstate).
+async function mountCatalog(search) {
+  const history = [];
+  const popListeners = [];
+  const win = {
+    location: { pathname: '/catalog', search, hash: '' },
+    history: {
+      pushState: (_s, _t, url) => { history.push(['push', url]); win.location.search = url.includes('?') ? url.slice(url.indexOf('?')) : ''; },
+      replaceState: (_s, _t, url) => { history.push(['replace', url]); win.location.search = url.includes('?') ? url.slice(url.indexOf('?')) : ''; },
+    },
+    addEventListener: (type, fn) => { if (type === 'popstate') popListeners.push(fn); },
+    removeEventListener: (type, fn) => { const at = popListeners.indexOf(fn); if (at >= 0) popListeners.splice(at, 1); },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+  };
+  const globals = {
+    window: win, URLSearchParams, queueMicrotask: (fn) => fn(), setTimeout: () => 0, clearTimeout() {}, console,
+    document: { createElement: () => ({ setAttribute() {}, remove() {}, appendChild() {} }) },
+  };
+  const hooks = mountHooks((react) => loadSource('app/catalog/page.js', {
+    react,
+    'react-dom': { createPortal: () => null },
+    'next/navigation': { usePathname: () => '/catalog' },
+    '@/lib/useModalDialog': { useModalDialog: () => ({ dialogRef: { current: null }, titleRef: { current: null } }) },
+    '@/lib/api': { getProducts: async () => ({ products: Array.from(CATALOG), source: 'api' }) },
+    '@/context/CompareContext': { useCompare: () => ({ compareList: [] }) },
+  }, globals).default());
+  await new Promise((resolve) => setImmediate(resolve));
+  const page = {
+    win, history,
+    tree: () => hooks.rerender(),
+    filter: () => desktopFilter(page.tree()).props,
+    shown: () => toPlain(findAll(page.tree(), (n) => typeof n.type === 'function' && n.props.product).map((n) => n.props.product.id)),
+    search: () => findAll(page.tree(), (n) => n.props.onChange && n.props.onClear)[0].props,
+    back: (nextSearch) => { win.location.search = nextSearch; popListeners.forEach((fn) => fn()); },
+    popListeners,
+    unmount: hooks.unmount,
+  };
+  page.tree();
+  return page;
+}
+
+test('#59 url: opening a catalog URL restores category, brand, budget, search and sort', async () => {
+  const page = await mountCatalog('?kategori=laptop&merek=lenovo&harga=0-5000000&cari=lp&urut=price_asc');
+  const props = page.filter();
+  assert.equal(props.selectedCategory, 'laptop');
+  assert.equal(props.selectedBrand, 'Lenovo', 'brand is restored with the catalog casing');
+  assert.equal(props.selectedPriceRange.max, 5000000);
+  assert.equal(props.sortBy, 'price_asc');
+  assert.equal(page.search().value, 'lp');
+  assert.deepEqual(page.shown(), ['lp-1']);
+  assert.deepEqual(page.history.filter(([, url]) => url !== '/catalog?kategori=laptop&merek=Lenovo&harga=0-5000000&cari=lp&urut=price_asc'
+    && url !== '/catalog?kategori=laptop&merek=lenovo&harga=0-5000000&cari=lp&urut=price_asc'), [], 'only URL normalisation may be written on load');
+  page.unmount();
+});
+
+test('#59 url: invalid URL values are ignored and an unknown brand is dropped after load', async () => {
+  const page = await mountCatalog('?kategori=mobil&merek=Nokia&urut=zzz&harga=9-9&cari=%20%20Samsung%20');
+  const props = page.filter();
+  assert.equal(props.selectedCategory, '');
+  assert.equal(props.selectedBrand, '');
+  assert.equal(props.sortBy, 'score');
+  assert.equal(props.selectedPriceRange.min, 0);
+  assert.equal(props.selectedPriceRange.max, null);
+  assert.equal(page.search().value, 'Samsung', 'outer spaces trimmed (fix #11 behaviour)');
+  assert.deepEqual(page.shown(), ['sm-1']);
+  assert.equal(page.win.location.search, '?cari=Samsung', 'bad parameters are removed from the address bar');
+  page.unmount();
+});
+
+test('#59 url: filter changes write the URL (push), typing replaces, reset clears it', async () => {
+  const page = await mountCatalog('');
+  assert.equal(page.history.length, 0);
+  page.filter().onSelectCategory('smartphone'); page.tree();
+  page.filter().onSelectBrand('Samsung'); page.tree();
+  page.filter().onSelectSort('name'); page.tree();
+  assert.deepEqual(page.history, [
+    ['push', '/catalog?kategori=smartphone'],
+    ['push', '/catalog?kategori=smartphone&merek=Samsung'],
+    ['push', '/catalog?kategori=smartphone&merek=Samsung&urut=name'],
+  ]);
+  page.search().onChange('s2'); page.tree();
+  assert.deepEqual(page.history.at(-1), ['replace', '/catalog?kategori=smartphone&merek=Samsung&cari=s2&urut=name']);
+  page.filter().onResetFilters(); page.tree();
+  assert.deepEqual(page.history.at(-1), ['push', '/catalog']);
+  assert.equal(page.win.location.search, '');
+  page.unmount();
+});
+
+test('#59 url: Back/Forward restore the filters from the history entry without writing history', async () => {
+  const page = await mountCatalog('');
+  page.filter().onSelectCategory('tws'); page.tree();
+  const writes = page.history.length;
+  page.back('');
+  assert.equal(page.filter().selectedCategory, '');
+  assert.equal(page.history.length, writes, 'popstate must not push or replace');
+  page.back('?kategori=laptop&urut=price_desc');
+  assert.equal(page.filter().selectedCategory, 'laptop');
+  assert.equal(page.filter().sortBy, 'price_desc');
+  assert.equal(page.history.length, writes);
+  const listeners = page.popListeners.length;
+  page.unmount();
+  assert.equal(page.popListeners.length, listeners - 1, 'popstate listener removed on unmount');
+});
+
+test('#59 url: automatic brand correction replaces the history entry and never traps Back', async () => {
+  for (const search of ['?merek=Nokia', '?kategori=laptop&merek=Samsung']) {
+    const page = await mountCatalog(search);
+    page.tree();
+    assert.deepEqual(page.history.filter(([type]) => type !== 'replace'), [], `${search}: corrections must use replaceState`);
+    assert.ok(page.history.length > 0, `${search}: the bad URL is corrected`);
+    assert.ok(!page.win.location.search.includes('merek'), search);
+    page.unmount();
+  }
+  // Back/Forward onto an entry with a bad brand: corrected in place, not pushed again.
+  const page = await mountCatalog('');
+  page.filter().onSelectCategory('laptop'); page.tree();
+  const before = page.history.length;
+  page.back('?kategori=laptop&merek=Samsung');
+  page.tree(); page.tree();
+  const added = page.history.slice(before);
+  assert.ok(added.length > 0);
+  assert.deepEqual(added.filter(([type]) => type !== 'replace'), []);
+  assert.equal(page.win.location.search, '?kategori=laptop');
+  // A user-initiated filter change still pushes a new entry.
+  page.filter().onSelectBrand('Lenovo'); page.tree();
+  assert.deepEqual(page.history.at(-1), ['push', '/catalog?kategori=laptop&merek=Lenovo']);
+  page.unmount();
 });

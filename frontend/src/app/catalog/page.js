@@ -6,6 +6,7 @@ import { Layers, Filter, X, Info } from 'lucide-react';
 import { getProducts } from '@/lib/api';
 import { getCatalogScore } from '@/lib/catalogScore';
 import { CATEGORIES } from '@/data/products';
+import { parseCatalogParams, serializeCatalogParams, findBrand } from '@/components/catalog/catalogUrlState';
 import ProductCard from '@/components/catalog/ProductCard';
 import SearchBar from '@/components/catalog/SearchBar';
 import FilterPanel from '@/components/catalog/FilterPanel';
@@ -75,8 +76,7 @@ export default function CatalogPage() {
   const handleSelectCategory = (categoryId) => {
     setSelectedCategory(categoryId);
     // A brand without products in the new category would leave the catalog empty.
-    if (selectedBrand && categoryId &&
-        !products.some((p) => p.category === categoryId && p.brand.toLowerCase() === selectedBrand.toLowerCase())) {
+    if (selectedBrand && categoryId && !findBrand(products, categoryId, selectedBrand)) {
       setSelectedBrand('');
     }
   };
@@ -177,6 +177,73 @@ export default function CatalogPage() {
       clearTimeout(timer);
     };
   }, [loading, filteredProducts.length]);
+
+  // State katalog <-> query string. Dibaca setelah mount karena halaman diprerender statis.
+  // ready: URL sudah dibaca; awaiting: state dari URL yang belum sampai ke render; last: state terakhir yang disinkronkan;
+  // replaceNext: koreksi otomatis (bukan aksi pengguna) harus mengganti entri riwayat, bukan menambah.
+  const urlSyncRef = useRef({ ready: false, awaiting: null, last: null, replaceNext: false });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const apply = (next) => {
+      setSearchQuery(next.searchQuery);
+      setSelectedCategory(next.selectedCategory);
+      setSelectedBrand(next.selectedBrand);
+      setSelectedPriceRange(next.selectedPriceRange);
+      setSortBy(next.sortBy);
+    };
+    let isActive = true;
+    queueMicrotask(() => {
+      if (!isActive) return;
+      const initial = parseCatalogParams(window.location.search);
+      urlSyncRef.current = { ready: true, awaiting: initial, last: initial, replaceNext: false };
+      apply(initial);
+    });
+    // Back/Forward: pulihkan filter dari URL entri riwayat.
+    const onPopState = () => apply(parseCatalogParams(window.location.search));
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      isActive = false;
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []);
+
+  useEffect(() => {
+    const sync = urlSyncRef.current;
+    if (typeof window === 'undefined' || !sync.ready) return;
+    const state = { searchQuery, selectedCategory, selectedBrand, selectedPriceRange, sortBy };
+    const next = serializeCatalogParams(state);
+    // Jangan menulis URL sebelum state hasil bacaan URL sampai ke render ini.
+    if (sync.awaiting && serializeCatalogParams(sync.awaiting) !== next) return;
+    sync.awaiting = null;
+    const prev = sync.last;
+    const autoCorrection = sync.replaceNext;
+    sync.replaceNext = false;
+    sync.last = state;
+    if (next === serializeCatalogParams(parseCatalogParams(window.location.search))) return;
+    const url = `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`;
+    // Mengetik pencarian mengganti entri riwayat agar Back tidak berhenti di tiap huruf.
+    // Koreksi otomatis (merek tidak valid dari URL) juga mengganti entri agar Back tidak terjebak di URL yang salah.
+    const onlySearchChanged = Boolean(prev) &&
+      serializeCatalogParams({ ...prev, searchQuery: '' }) === serializeCatalogParams({ ...state, searchQuery: '' });
+    window.history[onlySearchChanged || autoCorrection ? 'replaceState' : 'pushState'](null, '', url);
+  }, [searchQuery, selectedCategory, selectedBrand, selectedPriceRange, sortBy]);
+
+  // Merek dari URL harus ada di katalog (dan kategori terpilih); selain itu diabaikan.
+  useEffect(() => {
+    if (loading || !selectedBrand) return undefined;
+    const canonical = findBrand(products, selectedCategory, selectedBrand);
+    if (canonical === selectedBrand) return undefined;
+    let isActive = true;
+    queueMicrotask(() => {
+      if (!isActive) return;
+      urlSyncRef.current.replaceNext = true;
+      setSelectedBrand(canonical);
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [loading, products, selectedCategory, selectedBrand]);
 
   const handleResetFilters = () => {
     setSearchQuery('');
