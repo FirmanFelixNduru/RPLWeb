@@ -1,19 +1,34 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Scale, Plus, Trash2, Loader2, Info } from 'lucide-react';
+import { Scale, Plus, Trash2, Loader2, Info, Link2, Check } from 'lucide-react';
 import { useCompare } from '@/context/CompareContext';
 import { compareProducts } from '@/lib/api';
 import ComparisonMatrix from '@/components/compare/ComparisonMatrix';
 import { PRODUCTS } from '@/data/products';
+import { parseCompareIds, buildCompareUrl, describeCompareLinkIssues } from '@/lib/compareLink';
 
 export default function ComparePage() {
-  const { compareList, clearCompare, addToCompare } = useCompare();
+  const { compareList: dockList, clearCompare, addToCompare } = useCompare();
   const [comparisonData, setComparisonData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [showAddDropdown, setShowAddDropdown] = useState(false);
+  // Tautan /compare?ids=... ditampilkan tanpa menimpa dock milik pengunjung.
+  const [shared, setShared] = useState(null); // { products, issues }
+  const [linkError, setLinkError] = useState('');
+  const [copyState, setCopyState] = useState('idle'); // idle | copied | failed
+  const [shareUrl, setShareUrl] = useState('');
+  // Mode (dock atau tautan) ditentukan sebelum fetch pertama agar tidak ada request sia-sia.
+  // Di server/tanpa window tidak ada ?ids=, jadi langsung dianggap sudah dicek.
+  const [linkChecked, setLinkChecked] = useState(() => typeof window === 'undefined');
+  const compareList = shared ? shared.products : dockList;
   const addButtonRef = useRef(null);
+  const shareInputRef = useRef(null);
+
+  useEffect(() => {
+    if (copyState === 'failed') shareInputRef.current?.select();
+  }, [copyState]);
 
   // Esc closes the add-product dropdown and returns focus to its trigger.
   useEffect(() => {
@@ -27,12 +42,48 @@ export default function ComparePage() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [showAddDropdown]);
 
+  // Baca ?ids= sekali saat halaman dibuka (halaman diprerender statis, jadi dibaca di sisi klien).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw = new URLSearchParams(window.location.search).get('ids');
+    const parsed = parseCompareIds(raw, PRODUCTS.map((p) => p.id));
+    const issues = describeCompareLinkIssues(parsed);
+    queueMicrotask(() => {
+      setLinkChecked(true);
+      if (raw === null) return;
+      if (parsed.ids.length >= 2) {
+        setShared({ products: parsed.ids.map((id) => PRODUCTS.find((p) => p.id === id)), issues });
+      } else {
+        setLinkError(`Tautan perbandingan tidak memuat minimal 2 produk yang valid, jadi dock Anda yang ditampilkan. ${issues}`.trim());
+      }
+    });
+  }, []);
+
+  const closeShared = () => {
+    setShared(null);
+    setLinkError('');
+    window.history.replaceState(null, '', '/compare');
+  };
+
+  const handleCopyLink = async () => {
+    const url = buildCompareUrl(window.location.origin, compareList.map((p) => p.id));
+    setShareUrl(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+  };
+
   // Fetch comparison data whenever compareList changes
   useEffect(() => {
     let isActive = true;
     async function loadMatrix() {
+      if (!linkChecked) return;
       setComparisonData(null);
       setLoadError('');
+      setCopyState('idle');
       if (compareList.length < 2) {
         setLoading(false);
         return;
@@ -58,11 +109,11 @@ export default function ComparePage() {
     }
     loadMatrix();
     return () => { isActive = false; };
-  }, [compareList]);
+  }, [compareList, linkChecked]);
 
   // Products available to add (not already in compare)
   const availableToAdd = PRODUCTS.filter(
-    (p) => !compareList.some((cp) => cp.id === p.id)
+    (p) => !dockList.some((cp) => cp.id === p.id)
   );
 
   return (
@@ -91,6 +142,25 @@ export default function ComparePage() {
               </span>
             </div>
           )}
+          <p
+            aria-live="polite"
+            className={`text-xs font-semibold [&:not(:empty)]:mt-3 ${
+              copyState === 'failed' ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'
+            }`}
+          >
+            {copyState === 'copied' && 'Tautan disalin'}
+            {copyState === 'failed' && 'Clipboard tidak tersedia. Salin tautan berikut secara manual.'}
+          </p>
+          {copyState === 'failed' && (
+            <input
+              ref={shareInputRef}
+              readOnly
+              value={shareUrl}
+              aria-label="Tautan perbandingan, siap disalin"
+              onFocus={(event) => event.target.select()}
+              className="block w-full max-w-xl mt-2 p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200"
+            />
+          )}
           {!loading && loadError && (
             <p role="alert" className="mt-3 text-xs font-semibold text-rose-700 dark:text-rose-300">
               {loadError}
@@ -99,8 +169,19 @@ export default function ComparePage() {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2.5 self-start sm:self-center">
-          {compareList.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
+          {compareList.length >= 2 && (
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400"
+            >
+              {copyState === 'copied' ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+              <span>Salin tautan</span>
+            </button>
+          )}
+
+          {!shared && dockList.length > 0 && (
             <button
               type="button"
               onClick={clearCompare}
@@ -111,7 +192,7 @@ export default function ComparePage() {
             </button>
           )}
 
-          {compareList.length < 4 && (
+          {!shared && dockList.length < 4 && (
             <div className="sm:relative">
               <button
                 ref={addButtonRef}
@@ -122,7 +203,7 @@ export default function ComparePage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition-all"
               >
                 <Plus className="w-4 h-4" />
-                <span>Tambah Produk ({compareList.length}/4)</span>
+                <span>Tambah Produk ({dockList.length}/4)</span>
               </button>
 
               {/* Add Dropdown */}
@@ -165,6 +246,30 @@ export default function ComparePage() {
         </div>
       </div>
 
+      {shared && (
+        <div
+          role="status"
+          className="flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-1 px-3 py-2 rounded-xl text-xs font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60"
+        >
+          <span className="flex items-start gap-2">
+            <Info className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+            <span>Menampilkan {shared.products.length} produk dari tautan. {shared.issues}</span>
+          </span>
+          <button
+            type="button"
+            onClick={closeShared}
+            className="min-h-[44px] self-start sm:self-center px-3 rounded-lg font-bold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400"
+          >
+            Kembali ke dock saya
+          </button>
+        </div>
+      )}
+      {linkError && (
+        <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+          {linkError}
+        </p>
+      )}
+
       {/* Main Content Matrix */}
       {loading ? (
         <div className="text-center py-20 space-y-4">
@@ -175,6 +280,7 @@ export default function ComparePage() {
         </div>
       ) : (
         <ComparisonMatrix
+          readOnly={Boolean(shared)}
           products={comparisonData?.products || compareList}
           highlights={comparisonData?.highlights || []}
           isSameCategory={comparisonData?.is_same_category}

@@ -87,6 +87,7 @@ export default function ComparisonMatrix({
   winSummary: propWinSummary = null,
   isSameCategory: propIsSameCategory = null,
   tiedSectorsSummary: propTiedSectorsSummary = null,
+  readOnly = false,
 }) {
   const { removeFromCompare, openProductModal } = useCompare();
 
@@ -161,15 +162,17 @@ export default function ComparisonMatrix({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => removeFromCompare(singleProduct.id)}
-              className="p-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors flex-shrink-0 focus:outline-none focus:ring-1 focus:ring-rose-400"
-              title="Hapus dari perbandingan"
-              aria-label={`Hapus ${singleProduct.name} dari perbandingan`}
-            >
-              <X className="w-4 h-4" />
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => removeFromCompare(singleProduct.id)}
+                className="p-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors flex-shrink-0 focus:outline-none focus:ring-1 focus:ring-rose-400"
+                title="Hapus dari perbandingan"
+                aria-label={`Hapus ${singleProduct.name} dari perbandingan`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {/* Action CTAs */}
@@ -507,14 +510,16 @@ export default function ComparisonMatrix({
                         onError={handleImageError}
                         className="w-full h-full object-cover"
                       />
-                      <button
-                        type="button"
-                        onClick={() => removeFromCompare(p.id)}
-                        className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-900/80 text-white hover:bg-rose-600 transition-colors"
-                        title="Hapus dari perbandingan"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => removeFromCompare(p.id)}
+                          className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-900/80 text-white hover:bg-rose-600 transition-colors"
+                          title="Hapus dari perbandingan"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
 
                     <div>
