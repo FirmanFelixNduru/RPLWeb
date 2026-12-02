@@ -6,37 +6,44 @@ import PriceTag from '@/components/ui/PriceTag';
 const BUDGET_STEP = 100000;
 const formatBudget = (value) => `Rp ${value.toLocaleString('id-ID')}`;
 
-export default function StepBudget({ category, budgetMin, budgetMax, onChangeMin, onChangeMax }) {
-  // Category-specific presets for realistic guidance
-  const presetsByCategory = {
-    smartphone: [
-      { label: 'Budget Pelajar', min: 2000000, max: 4500000 },
-      { label: 'Mid-Range Terbaik', min: 4500000, max: 8000000 },
-      { label: 'Flagship & Premium', min: 8000000, max: 25000000 },
-    ],
-    laptop: [
-      { label: 'Pelajar & Mahasiswa', min: 5000000, max: 10000000 },
-      { label: 'Kerja & Desain Grafis', min: 10000000, max: 20000000 },
-      { label: 'Workstation & Gaming', min: 20000000, max: 35000000 },
-    ],
-    tablet: [
-      { label: 'Catatan & Hiburan', min: 3000000, max: 7000000 },
-      { label: 'Kreativitas & Desain', min: 7000000, max: 15000000 },
-      { label: 'Tablet Pro Flagship', min: 15000000, max: 25000000 },
-    ],
-    tws: [
-      { label: 'Entry ANC', min: 300000, max: 1000000 },
-      { label: 'Mid-Range Harian', min: 1000000, max: 2500000 },
-      { label: 'Audiophile & Flagship', min: 2500000, max: 5000000 },
-    ],
-    smartwatch: [
-      { label: 'Fitness & Baterai Awet', min: 1500000, max: 3500000 },
-      { label: 'Smart Health 3nm', min: 3500000, max: 7000000 },
-      { label: 'Ultra Adventure Titanium', min: 7000000, max: 16000000 },
-    ],
-  };
+// Category-specific presets for realistic guidance
+export const BUDGET_PRESETS = {
+  smartphone: [
+    { label: 'Budget Pelajar', min: 2000000, max: 4500000 },
+    { label: 'Mid-Range Terbaik', min: 4500000, max: 8000000 },
+    { label: 'Flagship & Premium', min: 8000000, max: 25000000 },
+  ],
+  laptop: [
+    { label: 'Pelajar & Mahasiswa', min: 5000000, max: 10000000 },
+    { label: 'Kerja & Desain Grafis', min: 10000000, max: 20000000 },
+    { label: 'Workstation & Gaming', min: 20000000, max: 35000000 },
+  ],
+  tablet: [
+    { label: 'Catatan & Hiburan', min: 3000000, max: 7000000 },
+    { label: 'Kreativitas & Desain', min: 7000000, max: 15000000 },
+    { label: 'Tablet Pro Flagship', min: 15000000, max: 25000000 },
+  ],
+  tws: [
+    { label: 'Entry ANC', min: 300000, max: 1000000 },
+    { label: 'Mid-Range Harian', min: 1000000, max: 2500000 },
+    { label: 'Audiophile & Flagship', min: 2500000, max: 5000000 },
+  ],
+  smartwatch: [
+    { label: 'Fitness & Baterai Awet', min: 1500000, max: 3500000 },
+    { label: 'Smart Health 3nm', min: 3500000, max: 7000000 },
+    { label: 'Ultra Adventure Titanium', min: 7000000, max: 16000000 },
+  ],
+};
 
-  const currentPresets = presetsByCategory[category] || presetsByCategory.smartphone;
+// Budget awal sebuah kategori = preset tengah (dipakai wizard saat kategori berganti).
+export const getDefaultBudget = (category) => {
+  const presets = BUDGET_PRESETS[category] || BUDGET_PRESETS.smartphone;
+  const { min, max } = presets[1];
+  return { min, max };
+};
+
+export default function StepBudget({ category, budgetMin, budgetMax, onChangeMin, onChangeMax }) {
+  const currentPresets = BUDGET_PRESETS[category] || BUDGET_PRESETS.smartphone;
 
   return (
     <div className="space-y-8 max-w-2xl mx-auto">

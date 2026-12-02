@@ -33,7 +33,7 @@ COMPARE_FIELDS = [
 # Descriptive fields that must NOT extract arbitrary numbers from text strings
 DESCRIPTIVE_FIELDS = {
     "processor", "os", "ports", "connectivity", "sensors",
-    "build_material", "special_features"
+    "build_material", "special_features", "gpu"
 }
 
 # 8 dimensions and their category relevance
@@ -71,6 +71,15 @@ def _extract_numeric(value: str, field: str = "") -> float | None:
         return None
 
     import re
+    # Refresh rate range (e.g. "1-120Hz Adaptive") -> maximum rate, not the range start
+    if field == "refresh_rate":
+        rates = re.findall(r'\d+(?:\.\d+)?', value)
+        return max(float(r) for r in rates) if rates else None
+
+    # RAM/storage list variants (e.g. "256 GB / 512 GB / 1 TB") -> base (first) variant only
+    if field in ("ram", "storage"):
+        value = value.split("/")[0]
+
     # Currency amount (Rp / IDR) — isolate the number after the currency token
     currency_match = re.search(r'\b(?:rp|idr)\b\.?\s*([\d\.,]+)', value, re.IGNORECASE)
     if currency_match:
