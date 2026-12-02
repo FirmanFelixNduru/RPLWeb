@@ -4,7 +4,7 @@ Implements all 10 persistent domain models specified in requirement-revisi.md.
 """
 from sqlalchemy import (
     Column, String, Integer, BigInteger, Float, Boolean,
-    DateTime, ForeignKey, Text, JSON, CheckConstraint,
+    DateTime, Date, ForeignKey, Text, JSON, CheckConstraint,
     UniqueConstraint, Index, func
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -229,3 +229,49 @@ class MarketplacePrice(Base):
 
     product = relationship("Product", back_populates="marketplace_prices")
     marketplace = relationship("Marketplace", back_populates="prices")
+
+
+class ExternalReview(Base):
+    """Curated external review (link-first, minimal excerpt) attached to a catalog product."""
+    __tablename__ = "external_reviews"
+
+    id = Column(String(64), primary_key=True)
+    product_id = Column(String(50), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    platform = Column(String(32), nullable=False, index=True)
+    author = Column(String(120), nullable=False)
+    title = Column(String(240), nullable=True)
+    excerpt = Column(Text, nullable=False)
+    sentiment = Column(String(16), nullable=True)
+    language = Column(String(8), nullable=False)
+    published_at = Column(Date, nullable=False)
+    source_url = Column(String(512), nullable=False)
+    captured_at = Column(Date, nullable=False)
+    verified_by = Column(String(32), nullable=False)
+    source_type = Column(String(32), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("product_id", "source_url", name="uq_external_review_product_url"),
+        CheckConstraint(
+            "platform IN ('youtube', 'reddit', 'gsmarena', 'x', 'tokopedia', 'shopee', 'kaskus')",
+            name="ck_external_review_platform",
+        ),
+        CheckConstraint(
+            "sentiment IS NULL OR sentiment IN ('positive', 'mixed', 'negative')",
+            name="ck_external_review_sentiment",
+        ),
+        CheckConstraint("language IN ('id', 'en')", name="ck_external_review_language"),
+        CheckConstraint(
+            "verified_by IN ('api-check', 'browser-check', 'manual-curation')",
+            name="ck_external_review_verified_by",
+        ),
+        CheckConstraint(
+            "source_type IN ('video_review', 'editorial_review', 'community_post', 'user_comment')",
+            name="ck_external_review_source_type",
+        ),
+        CheckConstraint("length(trim(author)) > 0", name="ck_external_review_author_nonempty"),
+        CheckConstraint(
+            "length(excerpt) >= 10 AND length(excerpt) <= 400",
+            name="ck_external_review_excerpt_length",
+        ),
+        CheckConstraint("substr(source_url, 1, 8) = 'https://'", name="ck_external_review_https"),
+    )

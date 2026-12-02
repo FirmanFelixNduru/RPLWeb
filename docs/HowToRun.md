@@ -236,3 +236,27 @@ Respons yang benar berisi header `access-control-allow-origin` dengan origin ter
 
 Lihat [indeks dokumentasi](README.md), [deskripsi aplikasi](deskripsi-aplikasi.md),
 [hasil QA terdahulu](qa/README.md), dan [bukti rilis P11](p11/README.md).
+
+### Ulasan eksternal (review nyata)
+
+Tab "User Experience & Review" dan halaman perbandingan membaca
+`GET /api/products/{product_id}/external-reviews` (filter `platform`, `language`,
+`limit` 1-50). Data kurasi ada di `backend/app/data/external_reviews_seed.json`
+(8 ulasan YouTube dan GSMArena untuk `sm-001` dan `sm-002`). Tanpa API key.
+
+Aturan data: `source_url` harus `https://` dan hostname persis ada di daftar domain
+platform yang sama (`backend/app/services/external_reviews.py`), teks dibersihkan dari
+HTML dan karakter kontrol, `excerpt` 10-400 karakter. Daftar domain frontend
+(`frontend/src/lib/externalReviews.js`) harus tetap sama dengan backend.
+
+Langkah di Render/produksi (diisi manual oleh owner, memakai `DATABASE_URL` produksi):
+
+```bash
+python -m alembic upgrade head   # membuat tabel external_reviews (migrasi 004)
+python seed.py                   # idempotent; menambah/memperbarui 8 ulasan kurasi
+```
+
+Sebelum langkah itu dijalankan, endpoint mengembalikan 503 dan UI menampilkan
+"Ulasan dari platform belum bisa dimuat" (tidak ada data karangan). Menambah ulasan
+baru: tambahkan entri ke file seed (URL diverifikasi manual), jalankan `seed.py`.
+Rencana lanjutan (Tahap 2: YouTube Data API v3 dengan `YOUTUBE_API_KEY`) belum dikerjakan.

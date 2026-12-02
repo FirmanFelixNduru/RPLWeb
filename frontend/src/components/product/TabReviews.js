@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import ExternalReviewCards from './ExternalReviewCards';
 import { Star, ThumbsUp, ThumbsDown, MessageSquare, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 export default function TabReviews({ product }) {
@@ -102,6 +103,8 @@ export default function TabReviews({ product }) {
           )}
         </div>
       )}
+
+      <ExternalReviewCards productId={product?.id} productName={product?.name} />
     </div>
   );
 }

@@ -4,6 +4,7 @@
  */
 
 import { PRODUCTS } from '@/data/products';
+import { sanitizeReviews } from '@/lib/externalReviews';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -615,5 +616,29 @@ export async function getLiveMarketplacePrices(productId) {
         },
       ].sort((a, b) => a.price - b.price),
     };
+  }
+}
+
+/**
+ * Curated external reviews (link-first). Tidak ada data cadangan di klien: ulasan nyata tidak boleh
+ * dikarang. Gagal -> { reviews: [], unavailable: true } agar UI menampilkan keadaan "tidak tersedia".
+ */
+export async function getExternalReviews(productId, { platform, language, limit } = {}) {
+  try {
+    const query = new URLSearchParams();
+    if (platform) query.append('platform', platform);
+    if (language) query.append('language', language);
+    if (limit) query.append('limit', limit);
+    const qs = query.toString();
+    const res = await fetch(
+      `${API_BASE}/api/products/${encodeURIComponent(productId)}/external-reviews${qs ? `?${qs}` : ''}`,
+      { cache: 'no-store', headers: { 'Content-Type': 'application/json' } },
+    );
+    assertOk(res, 'External reviews API error');
+    const data = await res.json();
+    return { reviews: sanitizeReviews(data), unavailable: false };
+  } catch (err) {
+    console.warn('External reviews unavailable:', err.message);
+    return { reviews: [], unavailable: true };
   }
 }
