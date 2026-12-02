@@ -76,5 +76,44 @@ class TestFallbackNulInput(unittest.TestCase):
         self.assertEqual(res.status_code, 200, res.text)
 
 
+class TestWildcardAndTrim(_MockedDbCase):
+    """#53 - wildcard di-escape dan spasi tepi dipotong."""
+
+    def test_escape_like_escapes_wildcards_and_backslash(self):
+        self.assertEqual(catalog_repo._escape_like("a%b_c\\d"), "a\\%b\\_c\\\\d")
+        self.assertEqual(catalog_repo._escape_like("iphone"), "iphone")
+
+    def test_router_trims_search_and_brand(self):
+        with patch.dict(os.environ, PROD_ENV), \
+             patch.object(catalog_repo, "get_catalog_products", return_value=([], 0)) as repo:
+            self.client.get("/api/products?search=%20%20iphone%20%20&brand=%20Apple%20")
+        self.assertEqual(repo.call_args.kwargs["search"], "iphone")
+        self.assertEqual(repo.call_args.kwargs["brand"], "Apple")
+
+
+class TestFallbackWildcardAndTrim(unittest.TestCase):
+    def _get(self, qs):
+        app.dependency_overrides[get_db] = _no_session
+        try:
+            with patch.dict(os.environ, FALLBACK_ENV):
+                res = TestClient(app).get("/api/products?" + qs)
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def test_percent_search_matches_nothing(self):
+        self.assertEqual(self._get("search=%25")["total"], 0)
+
+    def test_percent_brand_matches_nothing(self):
+        self.assertEqual(self._get("brand=sam%25")["total"], 0)
+
+    def test_padded_search_equals_plain_search(self):
+        plain = self._get("search=iphone")
+        self.assertGreater(plain["total"], 0)
+        padded = self._get("search=%20%20iphone%20%20")
+        self.assertEqual(padded["total"], plain["total"])
+
+
 if __name__ == "__main__":
     unittest.main()

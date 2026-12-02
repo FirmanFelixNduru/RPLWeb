@@ -534,6 +534,29 @@ class TestCatalogSearchInputs(PostgresCatalogTestCase):
             res = self.get(params)
             self.assertIn(res.status_code, (200, 422), msg=f"{params}: {res.status_code} {res.text}")
 
+    def test_percent_and_underscore_are_literal(self):
+        """#53: '%' dan '_' bukan wildcard pada search maupun brand"""
+        self.assertEqual(self.ids("search=%25"), [])
+        self.assertEqual(self.ids("search=_"), [])
+        self.assertEqual(self.ids("brand=alpha%25"), [])
+        self.assertEqual(self.ids("brand=Alpha_ech"), [])
+        self.assertEqual(self.ids("search=Alpha%5CPhone"), [])
+
+    def test_literal_wildcard_in_data_is_found(self):
+        """#53: teks yang memang berisi '100%' ditemukan sebagai literal"""
+        self.session.query(Product).filter(Product.id == "pgt-005").update({"description": "Baterai 100% awet_banget"})
+        self.session.flush()
+        self.assertEqual(self.ids("search=100%25"), ["pgt-005"])
+        self.assertEqual(self.ids("search=awet_banget"), ["pgt-005"])
+        self.assertEqual(self.ids("search=awetxbanget"), [])
+
+    def test_search_and_brand_edge_whitespace_is_trimmed(self):
+        """#53: '  alpha  ' sama dengan 'alpha'"""
+        self.assertEqual(sorted(self.ids("search=%20%20alpha%20%20")), sorted(self.ids("search=alpha")))
+        self.assertNotEqual(self.ids("search=alpha"), [])
+        self.assertEqual(sorted(self.ids("brand=%20alphatech%20")), sorted(self.ids("brand=alphatech")))
+        self.assertNotEqual(self.ids("brand=alphatech"), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
