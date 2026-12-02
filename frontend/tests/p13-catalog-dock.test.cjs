@@ -290,3 +290,97 @@ test('#56 floating dock: shows an aria-live status with the message only when th
     assert.equal(textOf(status), expected);
   }
 });
+
+// ---- #57 catalog brand scope ----
+const catalogItem = (id, brand, category, price = 5000000) => ({
+  id, brand, category, price, name: `${brand} ${id}`, description: 'Deskripsi', tags: [],
+});
+const CATALOG = [
+  catalogItem('sm-1', 'Samsung', 'smartphone'),
+  catalogItem('sm-2', 'Xiaomi', 'smartphone'),
+  catalogItem('lp-1', 'Lenovo', 'laptop'),
+  catalogItem('lp-2', 'Apple', 'laptop'),
+  catalogItem('tw-1', 'Sony', 'tws'),
+];
+
+function pageTree(products, states = {}, onState = () => {}) {
+  let index = 0;
+  const values = { 0: products, 1: false, ...states };
+  const Page = loadSource('app/catalog/page.js', {
+    react: {
+      ...React,
+      useState: (initial) => {
+        const at = index++;
+        return [Object.hasOwn(values, at) ? values[at] : initial, (value) => onState(at, value)];
+      },
+      useEffect: () => {},
+      useMemo: (compute) => compute(),
+      useRef: (current) => ({ current }),
+    },
+    'next/navigation': { usePathname: () => '/catalog' },
+    '@/lib/api': { getProducts: () => { throw new Error('Unexpected API request'); } },
+    '@/context/CompareContext': { useCompare: () => ({ compareList: [] }) },
+  }).default;
+  return Page();
+}
+const desktopFilter = (tree) => findAll(tree, (node) => typeof node.type === 'function' && node.props.onResetFilters)[0];
+const toPlain = (list) => Array.from(list);
+
+test('#57 catalog: brand options are scoped to the selected category', () => {
+  const all = desktopFilter(pageTree(CATALOG)).props;
+  assert.deepEqual(toPlain(all.availableBrands), ['Apple', 'Lenovo', 'Samsung', 'Sony', 'Xiaomi']);
+  const laptop = desktopFilter(pageTree(CATALOG, { 3: 'laptop' })).props;
+  assert.deepEqual(toPlain(laptop.availableBrands), ['Apple', 'Lenovo']);
+  assert.deepEqual(toPlain(laptop.brands), ['Apple', 'Lenovo', 'Samsung', 'Sony', 'Xiaomi'], 'all brands stay listed');
+});
+
+test('#57 catalog: brand buttons without products in the category are disabled, the others stay active', () => {
+  const FilterPanel = loadSource('components/catalog/FilterPanel.js').default;
+  const render = (extra) => FilterPanel({
+    selectedCategory: 'laptop', selectedBrand: '', selectedPriceRange: { min: 0, max: null }, sortBy: 'score',
+    brands: ['Apple', 'Lenovo', 'Samsung'], availableBrands: ['Apple', 'Lenovo'], totalFound: 2, ...extra,
+  });
+  const brandButton = (tree, name) => findAll(findAll(tree, (node) => node.props['aria-label'] === 'Merek / Brand')[0],
+    (node) => node.type === 'button' && textOf(node) === name)[0];
+  const tree = render();
+  assert.equal(brandButton(tree, 'Samsung').props.disabled, true);
+  assert.equal(brandButton(tree, 'Lenovo').props.disabled, false);
+  assert.equal(brandButton(tree, 'Semua Brand').props.disabled, undefined);
+  // Without scoping information (legacy callers) every brand stays enabled.
+  assert.equal(brandButton(render({ availableBrands: null }), 'Samsung').props.disabled, false);
+  // The currently selected brand is never disabled, so it can always be cleared.
+  assert.equal(brandButton(render({ selectedBrand: 'Samsung' }), 'Samsung').props.disabled, false);
+});
+
+test('#57 catalog: changing category clears a brand that has no products there, keeps a compatible one', () => {
+  const calls = [];
+  const choose = (states, category) => {
+    calls.length = 0;
+    desktopFilter(pageTree(CATALOG, states, (i, v) => calls.push([i, v]))).props.onSelectCategory(category);
+    return calls.map(([i, v]) => `${i}:${v}`);
+  };
+  assert.deepEqual(choose({ 4: 'Samsung' }, 'laptop'), ['3:laptop', '4:']);
+  assert.deepEqual(choose({ 4: 'Samsung' }, 'smartphone'), ['3:smartphone']);
+  assert.deepEqual(choose({ 4: 'Samsung' }, ''), ['3:']);
+  assert.deepEqual(choose({}, 'laptop'), ['3:laptop']);
+});
+
+test('#57 catalog: Laptop then Samsung can no longer end in an empty result', () => {
+  // The only reachable brands under Laptop are brands that have laptops.
+  const props = desktopFilter(pageTree(CATALOG, { 3: 'laptop' })).props;
+  for (const brand of props.brands.filter((b) => props.availableBrands.includes(b))) {
+    const shown = findAll(pageTree(CATALOG, { 3: 'laptop', 4: brand }), (n) => typeof n.type === 'function' && n.props.product);
+    assert.ok(shown.length > 0, brand);
+  }
+});
+
+test('#57 catalog: active-filter badge shows the clean category label', () => {
+  const tree = pageTree(CATALOG, { 3: 'tws' });
+  const badge = findAll(tree, (node) => node.type === 'span' && textOf(node).startsWith('Kategori:'))[0];
+  assert.match(textOf(badge), /^Kategori: TWS \/ Audio/);
+  assert.ok(!textOf(badge).includes('tws'));
+  const remove = findAll(badge, (node) => node.type === 'button')[0];
+  assert.equal(remove.props['aria-label'], 'Hapus filter kategori: TWS / Audio');
+  const laptop = findAll(pageTree(CATALOG, { 3: 'laptop' }), (node) => node.type === 'span' && textOf(node).startsWith('Kategori:'))[0];
+  assert.match(textOf(laptop), /^Kategori: Laptop/);
+});
