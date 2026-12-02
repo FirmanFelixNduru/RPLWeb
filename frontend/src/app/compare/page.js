@@ -19,6 +19,9 @@ export default function ComparePage() {
   const [linkError, setLinkError] = useState('');
   const [copyState, setCopyState] = useState('idle'); // idle | copied | failed
   const [shareUrl, setShareUrl] = useState('');
+  // Mode (dock atau tautan) ditentukan sebelum fetch pertama agar tidak ada request sia-sia.
+  // Di server/tanpa window tidak ada ?ids=, jadi langsung dianggap sudah dicek.
+  const [linkChecked, setLinkChecked] = useState(() => typeof window === 'undefined');
   const compareList = shared ? shared.products : dockList;
   const addButtonRef = useRef(null);
   const shareInputRef = useRef(null);
@@ -43,10 +46,11 @@ export default function ComparePage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const raw = new URLSearchParams(window.location.search).get('ids');
-    if (raw === null) return;
     const parsed = parseCompareIds(raw, PRODUCTS.map((p) => p.id));
     const issues = describeCompareLinkIssues(parsed);
     queueMicrotask(() => {
+      setLinkChecked(true);
+      if (raw === null) return;
       if (parsed.ids.length >= 2) {
         setShared({ products: parsed.ids.map((id) => PRODUCTS.find((p) => p.id === id)), issues });
       } else {
@@ -76,6 +80,7 @@ export default function ComparePage() {
   useEffect(() => {
     let isActive = true;
     async function loadMatrix() {
+      if (!linkChecked) return;
       setComparisonData(null);
       setLoadError('');
       setCopyState('idle');
@@ -104,7 +109,7 @@ export default function ComparePage() {
     }
     loadMatrix();
     return () => { isActive = false; };
-  }, [compareList]);
+  }, [compareList, linkChecked]);
 
   // Products available to add (not already in compare)
   const availableToAdd = PRODUCTS.filter(
@@ -275,6 +280,7 @@ export default function ComparePage() {
         </div>
       ) : (
         <ComparisonMatrix
+          readOnly={Boolean(shared)}
           products={comparisonData?.products || compareList}
           highlights={comparisonData?.highlights || []}
           isSameCategory={comparisonData?.is_same_category}

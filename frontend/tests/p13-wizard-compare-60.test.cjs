@@ -48,6 +48,16 @@ test('P13 #60 serialize/buildCompareUrl: koma tidak di-encode, round trip dengan
   assert.deepEqual(plain(parseCompareIds(serializeCompareIds(['sm-003', 'sm-001']), KNOWN).ids), ['sm-003', 'sm-001']);
 });
 
+test('P13 #60 describeCompareLinkIssues: jumlah dan panjang ID dari URL dibatasi', () => {
+  const { describeCompareLinkIssues } = lib();
+  const long = 'x'.repeat(200);
+  const msg = describeCompareLinkIssues({ unknown: ['a', 'b', 'c', 'd', 'e'], duplicates: [long], trimmed: [] });
+  assert.match(msg, /ID tidak dikenal diabaikan: a, b, c dan 2 lainnya\./);
+  assert.match(msg, /ID ganda diabaikan: x{20}…\./);
+  assert.ok(msg.length < 120, 'pesan tidak boleh memuat teks URL tanpa batas');
+  assert.doesNotMatch(msg, /x{21}/);
+});
+
 test('P13 #60 describeCompareLinkIssues: pesan jelas hanya bila ada yang diabaikan', () => {
   const { describeCompareLinkIssues } = lib();
   assert.equal(describeCompareLinkIssues({ unknown: [], duplicates: [], trimmed: [] }), '');
@@ -79,7 +89,7 @@ test('P13 #60 halaman: membuka ?ids= memuat matriks dengan urutan ID, tanpa meni
   const { h, calls } = openPage({ search: '?ids=sm-004,sm-001' });
   await h.settle();
   await h.settle();
-  assert.deepEqual(calls.at(-1), ['sm-004', 'sm-001']);
+  assert.deepEqual(calls.map((ids) => ids.join(',')), ['sm-004,sm-001'], 'tidak ada request sia-sia untuk isi dock');
   assert.match(statusText(h.tree), /Menampilkan 2 produk dari tautan\./);
   assert.ok(byText(h.tree, 'button', 'Kembali ke dock saya'));
   assert.equal(byText(h.tree, 'button', 'Kosongkan Matriks'), undefined, 'aksi dock disembunyikan saat melihat tautan');
@@ -160,4 +170,45 @@ test('P13 #60 halaman: tombol Salin tautan tidak muncul bila produk kurang dari 
   const { h } = openPage({ list: [dock[0]] });
   await h.settle();
   assert.equal(byText(h.tree, 'button', 'Salin tautan'), undefined);
+});
+
+test('P13 #60 halaman: tampilan tautan hanya-baca dan memuat satu request meski dock sudah berisi', async () => {
+  const { h, calls } = openPage({ search: '?ids=sm-004,sm-001' });
+  const matrix = () => find(h.tree, (e) => e.props.highlights !== undefined)[0];
+  await h.settle();
+  await h.settle();
+  assert.equal(matrix().props.readOnly, true);
+  assert.equal(calls.length, 1);
+  byText(h.tree, 'button', 'Kembali ke dock saya').props.onClick();
+  await h.settle();
+  await h.settle();
+  assert.equal(matrix().props.readOnly, false, 'dock sendiri tetap bisa diedit');
+});
+
+test('P13 #60 halaman: tanpa ?ids= request dock tetap tepat satu kali', async () => {
+  const { h, calls } = openPage({ search: '' });
+  await h.settle();
+  await h.settle();
+  assert.equal(calls.length, 1);
+});
+
+// ComparisonMatrix: tombol hapus menyentuh dock pengunjung, jadi harus hilang di tampilan tautan.
+function renderMatrix(readOnly) {
+  const { PRODUCTS } = load('data/products.js');
+  const removed = [];
+  const h = createHarness('components/compare/ComparisonMatrix.js', {
+    '@/context/CompareContext': { useCompare: () => ({ removeFromCompare: (id) => removed.push(id), openProductModal() {} }) },
+  }, {}, { products: PRODUCTS.slice(0, 2), highlights: [], readOnly });
+  return { removeButtons: find(h.tree, (e) => e.type === 'button' && e.props.title === 'Hapus dari perbandingan'), removed };
+}
+
+test('P13 #60 matriks: tombol hapus tampil secara default dan memanggil removeFromCompare', () => {
+  const { removeButtons, removed } = renderMatrix(false);
+  assert.equal(removeButtons.length, 2);
+  removeButtons[0].props.onClick();
+  assert.equal(removed.length, 1);
+});
+
+test('P13 #60 matriks: mode readOnly menyembunyikan semua tombol hapus', () => {
+  assert.equal(renderMatrix(true).removeButtons.length, 0);
 });

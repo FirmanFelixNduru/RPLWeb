@@ -42,11 +42,22 @@ export function buildCompareUrl(origin, ids) {
   return `${origin}/compare?ids=${serializeCompareIds(ids)}`;
 }
 
+const MAX_LISTED_IDS = 3;
+const MAX_ID_LENGTH = 20;
+
+// Teks dari URL tidak tepercaya: batasi jumlah dan panjang ID yang ditampilkan.
+function formatIds(ids) {
+  const unique = [...new Set(ids)];
+  const shown = unique.slice(0, MAX_LISTED_IDS).map((id) => (id.length > MAX_ID_LENGTH ? `${id.slice(0, MAX_ID_LENGTH)}…` : id));
+  const rest = unique.length - shown.length;
+  return rest > 0 ? `${shown.join(', ')} dan ${rest} lainnya` : shown.join(', ');
+}
+
 /** Pesan Indonesia untuk hal yang diabaikan saat membaca tautan; string kosong bila semua valid. */
 export function describeCompareLinkIssues({ unknown = [], duplicates = [], trimmed = [] }, max = MAX_SHARED_PRODUCTS) {
   const notes = [];
-  if (unknown.length > 0) notes.push(`ID tidak dikenal diabaikan: ${unknown.join(', ')}.`);
-  if (duplicates.length > 0) notes.push(`ID ganda diabaikan: ${[...new Set(duplicates)].join(', ')}.`);
-  if (trimmed.length > 0) notes.push(`Maksimal ${max} produk, ${trimmed.join(', ')} tidak dimuat.`);
+  if (unknown.length > 0) notes.push(`ID tidak dikenal diabaikan: ${formatIds(unknown)}.`);
+  if (duplicates.length > 0) notes.push(`ID ganda diabaikan: ${formatIds(duplicates)}.`);
+  if (trimmed.length > 0) notes.push(`Maksimal ${max} produk, ${formatIds(trimmed)} tidak dimuat.`);
   return notes.join(' ');
 }
