@@ -179,8 +179,9 @@ export default function CatalogPage() {
   }, [loading, filteredProducts.length]);
 
   // State katalog <-> query string. Dibaca setelah mount karena halaman diprerender statis.
-  // ready: URL sudah dibaca; awaiting: state dari URL yang belum sampai ke render; last: state terakhir yang disinkronkan.
-  const urlSyncRef = useRef({ ready: false, awaiting: null, last: null });
+  // ready: URL sudah dibaca; awaiting: state dari URL yang belum sampai ke render; last: state terakhir yang disinkronkan;
+  // replaceNext: koreksi otomatis (bukan aksi pengguna) harus mengganti entri riwayat, bukan menambah.
+  const urlSyncRef = useRef({ ready: false, awaiting: null, last: null, replaceNext: false });
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -195,7 +196,7 @@ export default function CatalogPage() {
     queueMicrotask(() => {
       if (!isActive) return;
       const initial = parseCatalogParams(window.location.search);
-      urlSyncRef.current = { ready: true, awaiting: initial, last: initial };
+      urlSyncRef.current = { ready: true, awaiting: initial, last: initial, replaceNext: false };
       apply(initial);
     });
     // Back/Forward: pulihkan filter dari URL entri riwayat.
@@ -216,13 +217,16 @@ export default function CatalogPage() {
     if (sync.awaiting && serializeCatalogParams(sync.awaiting) !== next) return;
     sync.awaiting = null;
     const prev = sync.last;
+    const autoCorrection = sync.replaceNext;
+    sync.replaceNext = false;
     sync.last = state;
     if (next === serializeCatalogParams(parseCatalogParams(window.location.search))) return;
     const url = `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`;
     // Mengetik pencarian mengganti entri riwayat agar Back tidak berhenti di tiap huruf.
+    // Koreksi otomatis (merek tidak valid dari URL) juga mengganti entri agar Back tidak terjebak di URL yang salah.
     const onlySearchChanged = Boolean(prev) &&
       serializeCatalogParams({ ...prev, searchQuery: '' }) === serializeCatalogParams({ ...state, searchQuery: '' });
-    window.history[onlySearchChanged ? 'replaceState' : 'pushState'](null, '', url);
+    window.history[onlySearchChanged || autoCorrection ? 'replaceState' : 'pushState'](null, '', url);
   }, [searchQuery, selectedCategory, selectedBrand, selectedPriceRange, sortBy]);
 
   // Merek dari URL harus ada di katalog (dan kategori terpilih); selain itu diabaikan.
@@ -232,7 +236,9 @@ export default function CatalogPage() {
     if (canonical === selectedBrand) return undefined;
     let isActive = true;
     queueMicrotask(() => {
-      if (isActive) setSelectedBrand(canonical);
+      if (!isActive) return;
+      urlSyncRef.current.replaceNext = true;
+      setSelectedBrand(canonical);
     });
     return () => {
       isActive = false;

@@ -551,3 +551,28 @@ test('#59 url: Back/Forward restore the filters from the history entry without w
   page.unmount();
   assert.equal(page.popListeners.length, listeners - 1, 'popstate listener removed on unmount');
 });
+
+test('#59 url: automatic brand correction replaces the history entry and never traps Back', async () => {
+  for (const search of ['?merek=Nokia', '?kategori=laptop&merek=Samsung']) {
+    const page = await mountCatalog(search);
+    page.tree();
+    assert.deepEqual(page.history.filter(([type]) => type !== 'replace'), [], `${search}: corrections must use replaceState`);
+    assert.ok(page.history.length > 0, `${search}: the bad URL is corrected`);
+    assert.ok(!page.win.location.search.includes('merek'), search);
+    page.unmount();
+  }
+  // Back/Forward onto an entry with a bad brand: corrected in place, not pushed again.
+  const page = await mountCatalog('');
+  page.filter().onSelectCategory('laptop'); page.tree();
+  const before = page.history.length;
+  page.back('?kategori=laptop&merek=Samsung');
+  page.tree(); page.tree();
+  const added = page.history.slice(before);
+  assert.ok(added.length > 0);
+  assert.deepEqual(added.filter(([type]) => type !== 'replace'), []);
+  assert.equal(page.win.location.search, '?kategori=laptop');
+  // A user-initiated filter change still pushes a new entry.
+  page.filter().onSelectBrand('Lenovo'); page.tree();
+  assert.deepEqual(page.history.at(-1), ['push', '/catalog?kategori=laptop&merek=Lenovo']);
+  page.unmount();
+});
