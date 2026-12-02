@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowRight, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowRight, ArrowLeft, CheckCircle2, Loader2, Info } from 'lucide-react';
 import { scoreRecommendations } from '@/lib/api';
 import StepCategory from '@/components/wizard/StepCategory';
-import StepBudget from '@/components/wizard/StepBudget';
+import StepBudget, { getDefaultBudget } from '@/components/wizard/StepBudget';
 import StepScenario from '@/components/wizard/StepScenario';
 import StepPriority from '@/components/wizard/StepPriority';
 import WizardResults from '@/components/wizard/WizardResults';
@@ -26,6 +26,8 @@ export default function WizardPage() {
 
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
+  const [resultsSource, setResultsSource] = useState('api');
+  const [submitError, setSubmitError] = useState('');
   const [scenarioError, setScenarioError] = useState('');
 
   // Toggle scenario selection
@@ -67,6 +69,7 @@ export default function WizardPage() {
   // Submit preferences to Scoring Engine
   const handleSubmit = async () => {
     setLoading(true);
+    setSubmitError('');
     try {
       // Map category-specific scenario IDs to standard backend scenario keys
       const idToKeyMap = {
@@ -91,11 +94,16 @@ export default function WizardPage() {
 
       const res = await scoreRecommendations(payload);
       setResults(res.results || []);
+      setResultsSource(res.source === 'fallback' ? 'fallback' : 'api');
       setCurrentStep(5); // Show results
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.error('Failed to calculate scores:', err);
-      alert('Gagal menghitung skor rekomendasi. Silakan coba lagi.');
+      setSubmitError(
+        err?.status
+          ? `Permintaan ditolak server (kode ${err.status}). Periksa pilihan Anda lalu coba lagi.`
+          : 'Gagal menghitung skor rekomendasi. Silakan coba lagi.'
+      );
     } finally {
       setLoading(false);
     }
@@ -182,6 +190,9 @@ export default function WizardPage() {
                 onSelect={(cat) => {
                   if (cat !== category) {
                     setCategory(cat);
+                    const budget = getDefaultBudget(cat);
+                    setBudgetMin(budget.min); // Budget mengikuti kategori: preset tengah
+                    setBudgetMax(budget.max);
                     setScenarios([]); // Auto-reset scenarios to avoid cross-category conflicts
                     setScenarioError('');
                   }
@@ -215,18 +226,40 @@ export default function WizardPage() {
             )}
 
             {currentStep === 4 && (
-              <StepPriority
-                priorities={priorities}
-                onChangePriority={handleChangePriority}
-              />
+              <div className="space-y-4">
+                <StepPriority
+                  priorities={priorities}
+                  onChangePriority={handleChangePriority}
+                />
+                {submitError && (
+                  <p role="alert" className="text-center text-sm font-semibold text-rose-700 dark:text-rose-300">
+                    {submitError}
+                  </p>
+                )}
+              </div>
             )}
 
             {currentStep === 5 && results && (
-              <WizardResults
-                results={results}
-                onReset={handleReset}
-                wizardInput={{ category, budget_min: budgetMin, budget_max: budgetMax, scenarios, priorities }}
-              />
+              <div className="space-y-6">
+                {resultsSource === 'fallback' && (
+                  <div className="text-center">
+                    <div
+                      role="status"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                    >
+                      <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                      <span>
+                        Layanan rekomendasi tidak tersedia atau menolak sementara. Hasil ini dihitung lokal dari data katalog cadangan. Periksa kembali harga dan detail produk sebelum mengambil keputusan.
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <WizardResults
+                  results={results}
+                  onReset={handleReset}
+                  wizardInput={{ category, budget_min: budgetMin, budget_max: budgetMax, scenarios, priorities }}
+                />
+              </div>
             )}
           </>
         )}

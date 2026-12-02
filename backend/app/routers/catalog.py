@@ -5,6 +5,7 @@ Product listing, search, filter, and detail endpoints with fail-closed productio
 import logging
 from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Literal, Optional
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from app.schemas import Product, CatalogResponse, ProductCategory
@@ -18,6 +19,13 @@ from app.data.fallback_catalog import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["catalog"])
+
+
+def _clean_text(value: Optional[str]) -> Optional[str]:
+    """Drop NUL characters (rejected by PostgreSQL) and trim edge whitespace."""
+    if value is None:
+        return None
+    return value.replace("\x00", "").strip()
 
 
 @router.get("/products", response_model=CatalogResponse)
@@ -36,6 +44,9 @@ def list_products(
     db: Optional[Session] = Depends(get_db)
 ):
     """List all products with search, filter, and sort from DB or memory fallback."""
+    search = _clean_text(search)
+    brand = _clean_text(brand)
+    tags = _clean_text(tags)
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(
             status_code=422,
@@ -63,6 +74,13 @@ def list_products(
                 page=page,
                 per_page=per_page
             )
+        except DataError as e:
+            # Bad input data, not an unavailable database: do not report 503.
+            logger.warning("Invalid query data in list_products: %s", type(e).__name__)
+            raise HTTPException(
+                status_code=422,
+                detail="Parameter pencarian tidak valid."
+            ) from None
         except Exception as e:
             logger.error("Database query failed in list_products: %s", type(e).__name__)
             if not is_fallback_allowed():
@@ -109,7 +127,7 @@ def list_products(
     elif sort_by == "price_desc":
         products.sort(key=lambda p: p.price, reverse=True)
     elif sort_by == "name":
-        products.sort(key=lambda p: p.name)
+        products.sort(key=lambda p: p.name.casefold())
     else:  # "score"
         products.sort(
             key=lambda p: (
@@ -137,6 +155,7 @@ def list_products(
 @router.get("/products/{product_id}", response_model=Product)
 def get_product(product_id: str, db: Optional[Session] = Depends(get_db)):
     """Get a single product by ID."""
+    product_id = _clean_text(product_id)
     if db is not None:
         try:
             product = catalog_repo.get_product_by_id(db, product_id)

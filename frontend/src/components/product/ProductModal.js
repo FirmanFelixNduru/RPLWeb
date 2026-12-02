@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Scale, Check, Sliders, MessageSquare, Shield, ShoppingBag } from 'lucide-react';
+import { X, Scale, Trash2, Sliders, MessageSquare, Shield, ShoppingBag } from 'lucide-react';
 import { useCompare } from '@/context/CompareContext';
 import { useModalDialog } from '@/lib/useModalDialog';
 import PriceTag from '@/components/ui/PriceTag';
@@ -19,14 +19,23 @@ export function handleImageError(event) {
 }
 
 export default function ProductModal() {
-  const { activeProductModal, closeProductModal, addToCompare, isInCompare } = useCompare();
+  const { activeProductModal, closeProductModal, addToCompare, isInCompare, isCompareFull, compareFullMessage } = useCompare();
   const [activeTab, setActiveTab] = useState('specs');
+  const [shownProductId, setShownProductId] = useState(null);
+  const currentProductId = activeProductModal?.id ?? null;
+  // Modal tetap ter-mount saat tertutup, jadi tab harus direset saat produk berganti atau modal ditutup.
+  if (currentProductId !== shownProductId) {
+    setShownProductId(currentProductId);
+    setActiveTab('specs');
+  }
   const { dialogRef, titleRef } = useModalDialog(Boolean(activeProductModal), closeProductModal);
 
   if (!activeProductModal) return null;
 
   const product = activeProductModal;
   const inCompare = isInCompare(product.id);
+  // Dock penuh: tombol tambah dinonaktifkan dan alasannya dibacakan lewat region aria-live.
+  const dockFull = Boolean(isCompareFull) && !inCompare;
 
   const tabs = [
     { id: 'specs', label: 'Spesifikasi', icon: Sliders },
@@ -83,14 +92,16 @@ export default function ProductModal() {
             <button
               type="button"
               onClick={() => addToCompare(product)}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              disabled={dockFull}
+              aria-describedby={dockFull ? 'product-dock-status' : undefined}
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${
                 inCompare
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  ? 'bg-rose-700 hover:bg-rose-800 text-white'
                   : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100'
               }`}
             >
-              {inCompare ? <Check className="w-3.5 h-3.5" /> : <Scale className="w-3.5 h-3.5" />}
-              <span>{inCompare ? 'Tersimpan di Dock' : 'Tambah ke Komparasi'}</span>
+              {inCompare ? <Trash2 className="w-3.5 h-3.5" /> : <Scale className="w-3.5 h-3.5" />}
+              <span>{inCompare ? 'Hapus dari Dock' : 'Tambah ke Komparasi'}</span>
             </button>
 
             <button
@@ -103,6 +114,15 @@ export default function ProductModal() {
             </button>
           </div>
         </div>
+
+        <p
+          id="product-dock-status"
+          role="status"
+          aria-live="polite"
+          className={dockFull ? 'px-4 sm:px-6 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/60' : 'sr-only'}
+        >
+          {dockFull ? compareFullMessage : ''}
+        </p>
 
         {/* Tab Navigation */}
         <div className="flex shrink-0 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 overflow-x-auto bg-white dark:bg-slate-900">
@@ -141,14 +161,16 @@ export default function ProductModal() {
           <button
             type="button"
             onClick={() => addToCompare(product)}
-            className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            disabled={dockFull}
+            aria-describedby={dockFull ? 'product-dock-status' : undefined}
+            className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed ${
               inCompare
-                ? 'bg-emerald-600 text-white'
+                ? 'bg-rose-700 hover:bg-rose-800 text-white'
                 : 'bg-indigo-600 hover:bg-indigo-500 text-white'
             }`}
           >
-            {inCompare ? <Check className="w-4 h-4" /> : <Scale className="w-4 h-4" />}
-            <span>{inCompare ? 'Tersimpan di Dock Komparasi' : 'Tambah ke Komparasi'}</span>
+            {inCompare ? <Trash2 className="w-4 h-4" /> : <Scale className="w-4 h-4" />}
+            <span>{inCompare ? 'Hapus dari Dock' : 'Tambah ke Komparasi'}</span>
           </button>
         </div>
       </div>

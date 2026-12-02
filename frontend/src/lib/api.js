@@ -7,6 +7,16 @@ import { PRODUCTS } from '@/data/products';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+// Respons 4xx (mis. 422) adalah penolakan nyata dari server, bukan outage: jangan diam-diam diganti
+// hitungan lokal. 404/408/429 dianggap layanan tidak tersedia sehingga tetap memakai fallback berlabel.
+function assertOk(res, label) {
+  if (res.ok) return;
+  const error = new Error(`${label}: ${res.status}`);
+  error.status = res.status;
+  error.rejected = res.status >= 400 && res.status < 500 && ![404, 408, 429].includes(res.status);
+  throw error;
+}
+
 /**
  * Fetch all catalog products with optional query filters
  */
@@ -124,9 +134,10 @@ export async function scoreRecommendations(wizardInput) {
       body: JSON.stringify(wizardInput),
     });
 
-    if (!res.ok) throw new Error(`Scoring API error: ${res.status}`);
-    return await res.json();
+    assertOk(res, 'Scoring API error');
+    return { ...(await res.json()), source: 'api' };
   } catch (err) {
+    if (err.rejected) throw err;
     console.warn('Scoring API offline, performing local client-side calculation:', err.message);
 
     // Filter products by category
@@ -238,6 +249,7 @@ export async function scoreRecommendations(wizardInput) {
       results,
       total_products_evaluated: categoryProducts.length,
       wizard_input: wizardInput,
+      source: 'fallback',
     };
   }
 }
@@ -253,9 +265,10 @@ export async function compareProducts(productIds) {
       body: JSON.stringify({ product_ids: productIds }),
     });
 
-    if (!res.ok) throw new Error(`Compare API error: ${res.status}`);
-    return await res.json();
+    assertOk(res, 'Compare API error');
+    return { ...(await res.json()), source: 'api' };
   } catch (err) {
+    if (err.rejected) throw err;
     console.warn('Compare API offline, generating local comparison matrix:', err.message);
 
     const products = productIds
@@ -548,6 +561,7 @@ export async function compareProducts(productIds) {
       category: currentCategory,
       win_summary: winSummary,
       tied_sectors_summary: tiedSectorsSummary,
+      source: 'fallback',
     };
   }
 }

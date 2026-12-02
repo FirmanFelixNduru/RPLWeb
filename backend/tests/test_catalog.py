@@ -525,5 +525,46 @@ class TestCatalogDataConsistency(PostgresCatalogTestCase):
         self.assertEqual(self.ids("category=tws"), ["pgt-005"])
 
 
+class TestCatalogSearchInputs(PostgresCatalogTestCase):
+    """P13 #52/#53/#54: input pencarian dan urutan nama diuji langsung di PostgreSQL."""
+
+    def test_nul_in_search_or_brand_is_not_503(self):
+        """#52: search=a%00b dan brand=%00 tidak boleh menjadi 503 'Database service unavailable'"""
+        for params in ("search=a%00b", "brand=%00", "search=%00&brand=%00", "tags=a%00b"):
+            res = self.get(params)
+            self.assertIn(res.status_code, (200, 422), msg=f"{params}: {res.status_code} {res.text}")
+
+    def test_percent_and_underscore_are_literal(self):
+        """#53: '%' dan '_' bukan wildcard pada search maupun brand"""
+        self.assertEqual(self.ids("search=%25"), [])
+        self.assertEqual(self.ids("search=_"), [])
+        self.assertEqual(self.ids("brand=alpha%25"), [])
+        self.assertEqual(self.ids("brand=Alpha_ech"), [])
+        self.assertEqual(self.ids("search=Alpha%5CPhone"), [])
+
+    def test_literal_wildcard_in_data_is_found(self):
+        """#53: teks yang memang berisi '100%' ditemukan sebagai literal"""
+        self.session.query(Product).filter(Product.id == "pgt-005").update({"description": "Baterai 100% awet_banget"})
+        self.session.flush()
+        self.assertEqual(self.ids("search=100%25"), ["pgt-005"])
+        self.assertEqual(self.ids("search=awet_banget"), ["pgt-005"])
+        self.assertEqual(self.ids("search=awetxbanget"), [])
+
+    def test_sort_by_name_is_case_insensitive(self):
+        """#54: nama berawalan huruf kecil ('iGamma') tidak jatuh setelah huruf besar"""
+        self.session.query(Product).filter(Product.id == "pgt-005").update({"name": "iGamma Buds"})
+        self.session.flush()
+        names = [p["name"] for p in self.get("sort_by=name&per_page=100").json()["products"]]
+        self.assertEqual(names, sorted(names, key=str.casefold))
+        self.assertEqual(names.index("iGamma Buds"), names.index("Gamma Watch") + 1)
+
+    def test_search_and_brand_edge_whitespace_is_trimmed(self):
+        """#53: '  alpha  ' sama dengan 'alpha'"""
+        self.assertEqual(sorted(self.ids("search=%20%20alpha%20%20")), sorted(self.ids("search=alpha")))
+        self.assertNotEqual(self.ids("search=alpha"), [])
+        self.assertEqual(sorted(self.ids("brand=%20alphatech%20")), sorted(self.ids("brand=alphatech")))
+        self.assertNotEqual(self.ids("brand=alphatech"), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

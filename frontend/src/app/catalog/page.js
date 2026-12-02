@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { Layers, Filter, X, Info } from 'lucide-react';
 import { getProducts } from '@/lib/api';
 import { getCatalogScore } from '@/lib/catalogScore';
+import { CATEGORIES } from '@/data/products';
+import { parseCatalogParams, serializeCatalogParams, findBrand } from '@/components/catalog/catalogUrlState';
 import ProductCard from '@/components/catalog/ProductCard';
 import SearchBar from '@/components/catalog/SearchBar';
 import FilterPanel from '@/components/catalog/FilterPanel';
@@ -62,6 +64,22 @@ export default function CatalogPage() {
   const brands = useMemo(() => {
     return Array.from(new Set(products.map((p) => p.brand))).sort();
   }, [products]);
+
+  // Brands that actually have products in the selected category (all products when none selected)
+  const availableBrands = useMemo(() => {
+    const scoped = selectedCategory ? products.filter((p) => p.category === selectedCategory) : products;
+    return Array.from(new Set(scoped.map((p) => p.brand))).sort();
+  }, [products, selectedCategory]);
+
+  const categoryLabel = CATEGORIES.find((c) => c.id === selectedCategory)?.label || selectedCategory;
+
+  const handleSelectCategory = (categoryId) => {
+    setSelectedCategory(categoryId);
+    // A brand without products in the new category would leave the catalog empty.
+    if (selectedBrand && categoryId && !findBrand(products, categoryId, selectedBrand)) {
+      setSelectedBrand('');
+    }
+  };
 
   // Client-side instant filtering and sorting
   const filteredProducts = useMemo(() => {
@@ -160,6 +178,73 @@ export default function CatalogPage() {
     };
   }, [loading, filteredProducts.length]);
 
+  // State katalog <-> query string. Dibaca setelah mount karena halaman diprerender statis.
+  // ready: URL sudah dibaca; awaiting: state dari URL yang belum sampai ke render; last: state terakhir yang disinkronkan;
+  // replaceNext: koreksi otomatis (bukan aksi pengguna) harus mengganti entri riwayat, bukan menambah.
+  const urlSyncRef = useRef({ ready: false, awaiting: null, last: null, replaceNext: false });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const apply = (next) => {
+      setSearchQuery(next.searchQuery);
+      setSelectedCategory(next.selectedCategory);
+      setSelectedBrand(next.selectedBrand);
+      setSelectedPriceRange(next.selectedPriceRange);
+      setSortBy(next.sortBy);
+    };
+    let isActive = true;
+    queueMicrotask(() => {
+      if (!isActive) return;
+      const initial = parseCatalogParams(window.location.search);
+      urlSyncRef.current = { ready: true, awaiting: initial, last: initial, replaceNext: false };
+      apply(initial);
+    });
+    // Back/Forward: pulihkan filter dari URL entri riwayat.
+    const onPopState = () => apply(parseCatalogParams(window.location.search));
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      isActive = false;
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []);
+
+  useEffect(() => {
+    const sync = urlSyncRef.current;
+    if (typeof window === 'undefined' || !sync.ready) return;
+    const state = { searchQuery, selectedCategory, selectedBrand, selectedPriceRange, sortBy };
+    const next = serializeCatalogParams(state);
+    // Jangan menulis URL sebelum state hasil bacaan URL sampai ke render ini.
+    if (sync.awaiting && serializeCatalogParams(sync.awaiting) !== next) return;
+    sync.awaiting = null;
+    const prev = sync.last;
+    const autoCorrection = sync.replaceNext;
+    sync.replaceNext = false;
+    sync.last = state;
+    if (next === serializeCatalogParams(parseCatalogParams(window.location.search))) return;
+    const url = `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`;
+    // Mengetik pencarian mengganti entri riwayat agar Back tidak berhenti di tiap huruf.
+    // Koreksi otomatis (merek tidak valid dari URL) juga mengganti entri agar Back tidak terjebak di URL yang salah.
+    const onlySearchChanged = Boolean(prev) &&
+      serializeCatalogParams({ ...prev, searchQuery: '' }) === serializeCatalogParams({ ...state, searchQuery: '' });
+    window.history[onlySearchChanged || autoCorrection ? 'replaceState' : 'pushState'](null, '', url);
+  }, [searchQuery, selectedCategory, selectedBrand, selectedPriceRange, sortBy]);
+
+  // Merek dari URL harus ada di katalog (dan kategori terpilih); selain itu diabaikan.
+  useEffect(() => {
+    if (loading || !selectedBrand) return undefined;
+    const canonical = findBrand(products, selectedCategory, selectedBrand);
+    if (canonical === selectedBrand) return undefined;
+    let isActive = true;
+    queueMicrotask(() => {
+      if (!isActive) return;
+      urlSyncRef.current.replaceNext = true;
+      setSelectedBrand(canonical);
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [loading, products, selectedCategory, selectedBrand]);
+
   const handleResetFilters = () => {
     setSearchQuery('');
     setSelectedCategory('');
@@ -227,7 +312,7 @@ export default function CatalogPage() {
         <div className="hidden lg:block lg:col-span-4 sticky top-24">
           <FilterPanel
             selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
+            onSelectCategory={handleSelectCategory}
             selectedBrand={selectedBrand}
             onSelectBrand={setSelectedBrand}
             selectedPriceRange={selectedPriceRange}
@@ -236,6 +321,7 @@ export default function CatalogPage() {
             onSelectSort={setSortBy}
             onResetFilters={handleResetFilters}
             brands={brands}
+            availableBrands={availableBrands}
             totalFound={filteredProducts.length}
           />
         </div>
@@ -269,7 +355,7 @@ export default function CatalogPage() {
 
               <FilterPanel
                 selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
+                onSelectCategory={handleSelectCategory}
                 selectedBrand={selectedBrand}
                 onSelectBrand={setSelectedBrand}
                 selectedPriceRange={selectedPriceRange}
@@ -278,6 +364,7 @@ export default function CatalogPage() {
                 onSelectSort={setSortBy}
                 onResetFilters={handleResetFilters}
                 brands={brands}
+                availableBrands={availableBrands}
                 totalFound={filteredProducts.length}
               />
 
@@ -300,9 +387,9 @@ export default function CatalogPage() {
               <span className="text-slate-600 dark:text-slate-300 font-semibold">Filter Aktif:</span>
               {selectedCategory && (
                 <span className="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold flex items-center gap-1">
-                  Kategori: {selectedCategory}
+                  Kategori: {categoryLabel}
                   <button type="button" onClick={() => setSelectedCategory('')}
-                    aria-label={`Hapus filter kategori: ${selectedCategory}`}
+                    aria-label={`Hapus filter kategori: ${categoryLabel}`}
                     className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400">
                     <X className="w-3 h-3" />
                   </button>

@@ -17,7 +17,7 @@ export function handleImageError(event) {
 
 export default function FloatingDock() {
   const pathname = usePathname();
-  const { compareList, removeFromCompare, clearCompare } = useCompare();
+  const { compareList, removeFromCompare, clearCompare, isCompareFull, compareFullMessage } = useCompare();
 
   // Hide dock if empty or when user is already on the comparison page
   if (pathname === '/compare' || compareList.length === 0) {
@@ -154,6 +154,15 @@ export default function FloatingDock() {
             </Link>
           </div>
         </div>
+
+        {/* Pesan dock penuh menggantikan alert(); selalu ter-mount agar perubahannya dibacakan */}
+        <p
+          role="status"
+          aria-live="polite"
+          className={isCompareFull ? 'mt-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300' : 'sr-only'}
+        >
+          {isCompareFull ? compareFullMessage : ''}
+        </p>
       </div>
     </aside>
   );
