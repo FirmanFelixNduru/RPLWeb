@@ -972,6 +972,68 @@ class TestCompareProductionSourceConsistency(unittest.TestCase):
             mock_fallback.assert_not_called()
 
 
+class TestFalseHighlightRegression(unittest.TestCase):
+    """P13 #49: highlight 'Unggul' salah untuk gpu, refresh_rate, storage, dan RAM."""
+
+    def _highlight(self, ids, spec):
+        res = client.post("/api/compare", json={"product_ids": ids})
+        self.assertEqual(res.status_code, 200, res.text)
+        return next(h for h in res.json()["highlights"] if h["spec_name"] == spec)
+
+    def test_gpu_is_descriptive_and_never_wins(self):
+        """GPU bukan angka yang bisa dibandingkan (Adreno 750 vs Apple A17 GPU)."""
+        self.assertIsNone(_extract_numeric("Adreno 750 (1 GHz)", "gpu"))
+        best_id, winners, is_tie = _determine_best_with_ties("gpu", {
+            "a": "Adreno 750", "b": "Apple A17 Pro GPU 6-core"})
+        self.assertIsNone(best_id)
+        self.assertEqual(winners, [])
+        self.assertFalse(is_tie)
+        h = self._highlight(["sm-001", "sm-004", "sm-005"], "gpu")
+        self.assertEqual(h["best_product_id"], "")
+        self.assertEqual(h["best_product_ids"], [])
+
+    def test_refresh_rate_range_uses_maximum(self):
+        """'1-120Hz Adaptive' dibaca 120, bukan 1."""
+        self.assertEqual(_extract_numeric("1-120Hz Adaptive", "refresh_rate"), 120.0)
+        self.assertEqual(_extract_numeric("120Hz", "refresh_rate"), 120.0)
+        self.assertEqual(_extract_numeric("144Hz OLED", "refresh_rate"), 144.0)
+
+    def test_refresh_rate_adaptive_ties_with_fixed_120hz(self):
+        """sm-001/sm-004 (1-120Hz) seri dengan sm-005 (120Hz); sebelumnya POCO menang sendiri."""
+        h = self._highlight(["sm-001", "sm-004", "sm-005"], "refresh_rate")
+        self.assertTrue(h["is_tie"])
+        self.assertEqual(h["best_product_id"], "")
+        self.assertEqual(set(h["best_product_ids"]), {"sm-001", "sm-004", "sm-005"})
+
+    def test_storage_uses_base_variant_not_max_tb(self):
+        """'256 GB / 512 GB / 1 TB' dibaca 256 (konfigurasi dasar), bukan 1024."""
+        self.assertEqual(_extract_numeric("256 GB / 512 GB / 1 TB", "storage"), 256.0)
+        self.assertEqual(_extract_numeric("512 GB / 1 TB PCIe Gen4 SSD", "storage"), 512.0)
+        # Satu varian tetap dikonversi TB -> GB
+        self.assertEqual(_extract_numeric("1 TB PCIe 4.0 SSD", "storage"), 1024.0)
+
+    def test_storage_highlight_for_flagship_phones(self):
+        """Xiaomi 512 GB unggul atas S24 Ultra (dasar 256 GB) dan POCO (256 GB)."""
+        h = self._highlight(["sm-001", "sm-004", "sm-005"], "storage")
+        self.assertFalse(h["is_tie"])
+        self.assertEqual(h["best_product_id"], "sm-004")
+
+    def test_storage_highlight_laptop_asus_1tb_beats_macbook_base(self):
+        """MacBook (dasar 256 GB, opsi sampai 2 TB) tidak boleh unggul atas ASUS 1 TB."""
+        h = self._highlight(["lp-001", "lp-002"], "storage")
+        self.assertEqual(h["best_product_id"], "lp-002")
+
+    def test_ram_uses_base_variant(self):
+        """RAM '8 GB / 12 GB' dibaca konfigurasi dasar 8 GB."""
+        self.assertEqual(_extract_numeric("8 GB / 12 GB", "ram"), 8.0)
+        best_id, _, is_tie = _determine_best_with_ties("ram", {
+            "poco": "8 GB / 12 GB", "s24": "12 GB"})
+        self.assertEqual(best_id, "s24")
+        self.assertFalse(is_tie)
+        h = self._highlight(["sm-001", "sm-004", "sm-005"], "ram")
+        self.assertEqual(h["best_product_id"], "sm-004")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
