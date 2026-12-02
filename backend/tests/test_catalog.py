@@ -530,7 +530,7 @@ class TestCatalogSearchInputs(PostgresCatalogTestCase):
 
     def test_nul_in_search_or_brand_is_not_503(self):
         """#52: search=a%00b dan brand=%00 tidak boleh menjadi 503 'Database service unavailable'"""
-        for params in ("search=a%00b", "brand=%00", "search=%00&brand=%00"):
+        for params in ("search=a%00b", "brand=%00", "search=%00&brand=%00", "tags=a%00b"):
             res = self.get(params)
             self.assertIn(res.status_code, (200, 422), msg=f"{params}: {res.status_code} {res.text}")
 

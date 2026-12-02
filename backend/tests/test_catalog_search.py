@@ -49,6 +49,33 @@ class TestNulInput(_MockedDbCase):
         self.assertEqual(kwargs["search"], "ab")
         self.assertEqual(kwargs["brand"], "")
 
+    def test_nul_in_tags_is_stripped_before_reaching_repository(self):
+        with patch.dict(os.environ, PROD_ENV), \
+             patch.object(catalog_repo, "get_catalog_products", return_value=([], 0)) as repo:
+            res = self.client.get("/api/products?tags=a%00b")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(repo.call_args.kwargs["tags"], "ab")
+
+    def test_nul_in_tags_with_driver_value_error_is_not_503(self):
+        """psycopg2 melempar ValueError untuk NUL; setelah dibersihkan, repository tidak melihat NUL lagi."""
+        def fake_repo(**kwargs):
+            for v in kwargs.values():
+                if isinstance(v, str) and "\x00" in v:
+                    raise ValueError("A string literal cannot contain NUL (0x00) characters.")
+            return [], 0
+        with patch.dict(os.environ, PROD_ENV), \
+             patch.object(catalog_repo, "get_catalog_products", side_effect=fake_repo):
+            res = self.client.get("/api/products?tags=a%00b")
+        self.assertNotEqual(res.status_code, 503, res.text)
+        self.assertEqual(res.status_code, 200)
+
+    def test_nul_in_product_id_is_not_503(self):
+        with patch.dict(os.environ, PROD_ENV), \
+             patch.object(catalog_repo, "get_product_by_id", return_value=None) as repo:
+            res = self.client.get("/api/products/sm-001%00")
+        self.assertEqual(res.status_code, 404, res.text)
+        self.assertEqual(repo.call_args.args[1], "sm-001")
+
     def test_data_error_is_422_not_503(self):
         err = DataError("stmt", {}, Exception("invalid data"))
         with patch.dict(os.environ, PROD_ENV), \

@@ -46,6 +46,7 @@ def list_products(
     """List all products with search, filter, and sort from DB or memory fallback."""
     search = _clean_text(search)
     brand = _clean_text(brand)
+    tags = _clean_text(tags)
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(
             status_code=422,
@@ -154,6 +155,7 @@ def list_products(
 @router.get("/products/{product_id}", response_model=Product)
 def get_product(product_id: str, db: Optional[Session] = Depends(get_db)):
     """Get a single product by ID."""
+    product_id = _clean_text(product_id)
     if db is not None:
         try:
             product = catalog_repo.get_product_by_id(db, product_id)
