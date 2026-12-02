@@ -1,10 +1,12 @@
 'use client';
 
-import React from 'react';
-import { Sparkles, Trophy, RotateCcw, Scale, Check, Eye, HelpCircle } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Sparkles, Trophy, RotateCcw, Scale, Check, Eye, HelpCircle, Copy } from 'lucide-react';
 import ScoreBadge from '@/components/ui/ScoreBadge';
 import PriceTag from '@/components/ui/PriceTag';
 import { useCompare } from '@/context/CompareContext';
+import { SCENARIO_MAPPING } from '@/components/wizard/StepScenario';
+import { buildResultsText } from '@/lib/wizardSummary';
 
 // Helper to format bold markdown syntax (**text**) into strong tags
 const formatMarkdownText = (text) => {
@@ -24,6 +26,12 @@ const formatMarkdownText = (text) => {
 
 export default function WizardResults({ results = [], onReset, wizardInput }) {
   const { addToCompare, isInCompare, openProductModal } = useCompare();
+  const [copyState, setCopyState] = useState('idle'); // idle | copied | failed
+  const fallbackRef = useRef(null);
+
+  useEffect(() => {
+    if (copyState === 'failed') fallbackRef.current?.select();
+  }, [copyState]);
 
   if (!results || results.length === 0) {
     return (
@@ -65,6 +73,27 @@ export default function WizardResults({ results = [], onReset, wizardInput }) {
     above: 'Di atas budget',
   };
 
+  const scenarioTitles = (wizardInput?.scenarios || []).map((id) => {
+    const known = (SCENARIO_MAPPING[wizardInput?.category] || []).find((sc) => sc.id === id || sc.scenarioKey === id);
+    return known ? known.title : id;
+  });
+  const summaryText = buildResultsText({
+    category: wizardInput?.category,
+    budgetMin: wizardInput?.budget_min,
+    budgetMax: wizardInput?.budget_max,
+    scenarios: scenarioTitles,
+    results,
+  });
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+  };
+
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {/* Header Summary */}
@@ -84,7 +113,7 @@ export default function WizardResults({ results = [], onReset, wizardInput }) {
           berdasarkan bobot matematis skenario & prioritas Anda.
         </p>
 
-        <div className="pt-2">
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <button
             type="button"
             onClick={onReset}
@@ -93,7 +122,36 @@ export default function WizardResults({ results = [], onReset, wizardInput }) {
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Ubah Preferensi & Hitung Ulang</span>
           </button>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-xl border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400"
+          >
+            {copyState === 'copied' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>Salin hasil</span>
+          </button>
         </div>
+        <p
+          role="status"
+          aria-live="polite"
+          className={`text-xs font-semibold min-h-[1rem] ${
+            copyState === 'failed' ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          {copyState === 'copied' && 'Hasil disalin ke clipboard.'}
+          {copyState === 'failed' && 'Clipboard tidak tersedia. Pilih dan salin teks di bawah secara manual.'}
+        </p>
+        {copyState === 'failed' && (
+          <textarea
+            ref={fallbackRef}
+            readOnly
+            rows={10}
+            value={summaryText}
+            aria-label="Ringkasan hasil rekomendasi, siap disalin"
+            onFocus={(event) => event.target.select()}
+            className="block w-full max-w-xl mx-auto mt-2 p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-left text-xs text-slate-800 dark:text-slate-200 font-mono"
+          />
+        )}
       </div>
 
       {/* #1 Top Pick Hero Card */}
