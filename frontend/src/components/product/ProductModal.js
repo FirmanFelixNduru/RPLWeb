@@ -21,6 +21,13 @@ export function handleImageError(event) {
 export default function ProductModal() {
   const { activeProductModal, closeProductModal, addToCompare, isInCompare } = useCompare();
   const [activeTab, setActiveTab] = useState('specs');
+  const [shownProductId, setShownProductId] = useState(null);
+  const currentProductId = activeProductModal?.id ?? null;
+  // Modal tetap ter-mount saat tertutup, jadi tab harus direset saat produk berganti atau modal ditutup.
+  if (currentProductId !== shownProductId) {
+    setShownProductId(currentProductId);
+    setActiveTab('specs');
+  }
   const { dialogRef, titleRef } = useModalDialog(Boolean(activeProductModal), closeProductModal);
 
   if (!activeProductModal) return null;

@@ -12,12 +12,17 @@ function mountHooks(render) {
   const cleanups = [];
   let stateCursor = 0;
   let effectCursor = 0;
+  let dirty = false;
   const react = {
     ...React,
     useState: (initial) => {
       const index = stateCursor++;
       if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
-      return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+      return [states[index], (value) => {
+        const next = typeof value === 'function' ? value(states[index]) : value;
+        if (!Object.is(next, states[index])) dirty = true;
+        states[index] = next;
+      }];
     },
     useEffect: (setup) => {
       const index = effectCursor++;
@@ -26,9 +31,13 @@ function mountHooks(render) {
   };
   let tree;
   function rerender() {
-    stateCursor = 0;
-    effectCursor = 0;
-    tree = render(react);
+    // React re-renders immediately after a state update made during render.
+    for (let pass = 0; pass === 0 || (dirty && pass < 25); pass++) {
+      dirty = false;
+      stateCursor = 0;
+      effectCursor = 0;
+      tree = render(react);
+    }
     effects.forEach((setup, index) => {
       if (setup && !cleanups[index]) cleanups[index] = { cleanup: setup() };
     });
@@ -122,4 +131,77 @@ test('#51 dock: storage content stays validated, deduplicated and capped at four
   store.set('comparebuy_dock', '{broken');
   tab.ctx().addToCompare(item('y'));
   assert.deepEqual(ids(tab.ctx().compareList), ['a', 'b', 'c', 'd']);
+});
+
+// ---- shared helpers for element-tree assertions ----
+function walk(node, visit) {
+  if (Array.isArray(node)) return node.forEach((child) => walk(child, visit));
+  if (!React.isValidElement(node)) return;
+  visit(node);
+  walk(node.props.children, visit);
+}
+function findAll(tree, predicate) {
+  const found = [];
+  walk(tree, (node) => { if (predicate(node)) found.push(node); });
+  return found;
+}
+function textOf(node) {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  return React.isValidElement(node) ? textOf(node.props.children) : '';
+}
+
+function mountModal(contextValue) {
+  const tabStub = (name) => ({ __esModule: true, default: Object.defineProperty(() => null, 'name', { value: name }) });
+  const state = { context: contextValue };
+  const hooks = mountHooks((react) => loadSource('components/product/ProductModal.js', {
+    react,
+    '@/context/CompareContext': { useCompare: () => state.context },
+    '@/lib/useModalDialog': { useModalDialog: () => ({ dialogRef: { current: null }, titleRef: { current: null } }) },
+    './TabSpecs': tabStub('TabSpecs'),
+    './TabReviews': tabStub('TabReviews'),
+    './TabWarranty': tabStub('TabWarranty'),
+    './TabValue': tabStub('TabValue'),
+  }).default());
+  const render = () => hooks.rerender();
+  return {
+    state,
+    render,
+    activeTab: () => {
+      const tree = render();
+      if (!tree) return null;
+      const body = findAll(tree, (node) => node.props.role === 'region')[0];
+      return findAll(body, (node) => typeof node.type === 'function').map((node) => node.type.name)[0];
+    },
+    clickTab: (label) => {
+      const button = findAll(render(), (node) => node.type === 'button' && textOf(node) === label)[0];
+      button.props.onClick();
+    },
+  };
+}
+
+const modalProduct = (id) => ({ id, name: `Produk ${id}`, brand: 'Brand', category: 'smartphone', price: 1000000 });
+const modalContext = (extra = {}) => ({
+  activeProductModal: modalProduct('pixel'), closeProductModal() {}, addToCompare() {}, isInCompare: () => false, ...extra,
+});
+
+test('#55 modal: opening a different product resets the tab to Spesifikasi', () => {
+  const modal = mountModal(modalContext());
+  assert.equal(modal.activeTab(), 'TabSpecs');
+  modal.clickTab('Garansi & Purna Jual');
+  assert.equal(modal.activeTab(), 'TabWarranty');
+  modal.state.context = modalContext({ activeProductModal: modalProduct('iphone') });
+  assert.equal(modal.activeTab(), 'TabSpecs');
+});
+
+test('#55 modal: closing and reopening resets the tab; switching tabs inside one product still works', () => {
+  const modal = mountModal(modalContext());
+  modal.clickTab('User Experience & Review');
+  assert.equal(modal.activeTab(), 'TabReviews');
+  modal.clickTab('Marketplace Live & Value');
+  assert.equal(modal.activeTab(), 'TabValue');
+  modal.state.context = modalContext({ activeProductModal: null });
+  assert.equal(modal.render(), null);
+  modal.state.context = modalContext();
+  assert.equal(modal.activeTab(), 'TabSpecs');
 });
