@@ -1,0 +1,19 @@
+# Sebelum: production https://comparebuy-api.onrender.com (2026-12-02T02:52Z)
+POST /api/compare {"product_ids": ["sm-001", "sm-004", "sm-005"]}
+  ram: values={'sm-001': '12 GB', 'sm-004': '16 GB', 'sm-005': '8 GB / 12 GB'}
+    best_product_id='sm-004' best_product_ids=['sm-004'] is_tie=False
+  storage: values={'sm-001': '256 GB / 512 GB / 1 TB', 'sm-004': '512 GB', 'sm-005': '256 GB / 512 GB'}
+    best_product_id='sm-001' best_product_ids=['sm-001'] is_tie=False
+  refresh_rate: values={'sm-001': '1-120Hz Adaptive', 'sm-004': '1-120Hz LTPO', 'sm-005': '120Hz'}
+    best_product_id='sm-005' best_product_ids=['sm-005'] is_tie=False
+  gpu: values={'sm-001': 'Adreno 750 (1 GHz)', 'sm-004': 'Adreno 750', 'sm-005': 'Mali-G615-MC6'}
+    best_product_id='' best_product_ids=['sm-001', 'sm-004'] is_tie=True
+POST /api/compare {"product_ids": ["lp-001", "lp-002"]}
+  ram: values={'lp-001': '8 GB / 16 GB / 24 GB Unified Memory (LPDDR5-6400, 100 GB/s)', 'lp-002': '16 GB / 32 GB LPDDR5X-6400 on board (Dual Channel)'}
+    best_product_id='lp-002' best_product_ids=['lp-002'] is_tie=False
+  storage: values={'lp-001': '256 GB / 512 GB / 1 TB / 2 TB SSD', 'lp-002': '1 TB PCIe 4.0 SSD'}
+    best_product_id='' best_product_ids=['lp-001', 'lp-002'] is_tie=True
+  refresh_rate: values={'lp-001': '—', 'lp-002': '120Hz OLED'}
+    best_product_id='lp-002' best_product_ids=['lp-002'] is_tie=False
+  gpu: values={'lp-001': 'Apple M3 GPU 10-core (Integrated)', 'lp-002': 'NVIDIA GeForce RTX 4060 Laptop GPU 8GB GDDR6 (ROG Boost 90W)'}
+    best_product_id='lp-002' best_product_ids=['lp-002'] is_tie=False
