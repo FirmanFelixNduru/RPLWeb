@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Scale, Plus, Trash2, Loader2 } from 'lucide-react';
+import { Scale, Plus, Trash2, Loader2, Info } from 'lucide-react';
 import { useCompare } from '@/context/CompareContext';
 import { compareProducts } from '@/lib/api';
 import ComparisonMatrix from '@/components/compare/ComparisonMatrix';
@@ -11,6 +11,7 @@ export default function ComparePage() {
   const { compareList, clearCompare, addToCompare } = useCompare();
   const [comparisonData, setComparisonData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [showAddDropdown, setShowAddDropdown] = useState(false);
   const addButtonRef = useRef(null);
 
@@ -31,6 +32,7 @@ export default function ComparePage() {
     let isActive = true;
     async function loadMatrix() {
       setComparisonData(null);
+      setLoadError('');
       if (compareList.length < 2) {
         setLoading(false);
         return;
@@ -43,6 +45,13 @@ export default function ComparePage() {
         if (isActive) setComparisonData(data);
       } catch (err) {
         console.error('Failed to load comparison data:', err);
+        if (isActive) {
+          setLoadError(
+            err?.status
+              ? `Permintaan perbandingan ditolak server (kode ${err.status}). Coba ubah pilihan produk.`
+              : 'Gagal memuat perbandingan. Silakan coba lagi.'
+          );
+        }
       } finally {
         if (isActive) setLoading(false);
       }
@@ -71,6 +80,22 @@ export default function ComparePage() {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Penanda otomatis (Auto-Highlighting) membantu melihat keunggulan riil di setiap sektor spesifikasi.
           </p>
+          {!loading && comparisonData?.source === 'fallback' && (
+            <div
+              role="status"
+              className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+            >
+              <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+              <span>
+                Layanan perbandingan tidak tersedia atau menolak sementara. Matriks ini dihitung lokal dari data katalog cadangan. Periksa kembali harga dan detail produk sebelum mengambil keputusan.
+              </span>
+            </div>
+          )}
+          {!loading && loadError && (
+            <p role="alert" className="mt-3 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              {loadError}
+            </p>
+          )}
         </div>
 
         {/* Actions */}
