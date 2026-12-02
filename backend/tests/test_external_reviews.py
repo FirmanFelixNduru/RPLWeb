@@ -137,10 +137,33 @@ class TestSchema(unittest.TestCase):
 class TestSeedFile(unittest.TestCase):
     def test_seed_file_is_valid_and_complete(self):
         reviews = repo.load_seed_reviews()
-        self.assertEqual(len(reviews), 8)
-        self.assertEqual({r.product_id for r in reviews}, {"sm-001", "sm-002"})
+        self.assertEqual(len(reviews), 62)
+        self.assertEqual(len({r.id for r in reviews}), 62)
+        self.assertEqual(len({(r.product_id, r.source_url) for r in reviews}), 62)
         self.assertEqual({r.platform for r in reviews}, {"youtube", "gsmarena"})
-        self.assertEqual(len({r.id for r in reviews}), 8)
+
+    def test_every_catalog_product_has_at_least_three_reviews(self):
+        from collections import Counter
+        from app.data.fallback_catalog import PRODUCTS
+        counts = Counter(r.product_id for r in repo.load_seed_reviews())
+        catalog_ids = {p.id for p in PRODUCTS}
+        self.assertEqual(len(catalog_ids), 20)
+        self.assertEqual(set(counts), catalog_ids)
+        for pid in catalog_ids:
+            self.assertGreaterEqual(counts[pid], 3, pid)
+
+    def test_every_seed_url_passes_the_validator(self):
+        for r in repo.load_seed_reviews():
+            self.assertTrue(is_safe_source_url(r.source_url, r.platform), r.id)
+            self.assertLessEqual(len(r.excerpt), 400, r.id)
+
+    def test_seed_json_has_no_markup_or_control_characters(self):
+        import json
+        import re
+        bad = re.compile(r"[<>\x00-\x08\x0b-\x1f\x7f-\x9f]")
+        for item in json.load(open(repo.SEED_PATH, encoding="utf-8")):
+            for field in ("author", "title", "excerpt"):
+                self.assertIsNone(bad.search(item.get(field) or ""), f"{item['id']}.{field}")
 
 
 class _DbCase(unittest.TestCase):
@@ -186,8 +209,8 @@ class TestSeeding(_DbCase):
             db.commit()
             second = repo.seed_external_reviews(db)
             db.commit()
-            self.assertEqual(first, {"inserted": 8, "updated": 0, "skipped_missing_product": 0})
-            self.assertEqual(second, {"inserted": 0, "updated": 8, "skipped_missing_product": 0})
+            self.assertEqual(first, {"inserted": 8, "updated": 0, "skipped_missing_product": 54})
+            self.assertEqual(second, {"inserted": 0, "updated": 8, "skipped_missing_product": 54})
             self.assertEqual(db.query(ExternalReviewEntity).count(), 8)
 
     def test_seed_updates_changed_row_and_skips_unknown_product(self):
