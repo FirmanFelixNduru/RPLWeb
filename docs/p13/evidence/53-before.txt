@@ -1,0 +1,9 @@
+# Sebelum: production https://comparebuy-api.onrender.com (2026-12-02T02:51Z)
+GET /api/products?search=%25
+  -> HTTP 200 total=20
+GET /api/products?brand=sam%25
+  -> HTTP 200 total=5
+GET /api/products?search=%20%20iphone%20%20
+  -> HTTP 200 total=0
+GET /api/products?search=iphone
+  -> HTTP 200 total=1

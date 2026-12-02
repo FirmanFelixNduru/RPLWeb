@@ -1,0 +1,5 @@
+# Sesudah: TestClient lokal, jalur fallback in-memory (APP_ENV=test, ALLOW_CATALOG_FALLBACK=true). Jalur PostgreSQL dibuktikan test CI.
+GET /api/products?search=a%00b
+  -> HTTP 200 total=7
+GET /api/products?brand=%00
+  -> HTTP 200 total=20
