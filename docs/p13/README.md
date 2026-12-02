@@ -85,7 +85,21 @@ dan 5 ditunda (BUG-01, 02, 04, 13, 15).
 ### Dugaan tidak terbukti
 
 Tujuh dugaan awal diuji dan dinyatakan tidak terbukti, sehingga tidak masuk daftar
-bug di atas.
+bug di atas:
+
+1. Pencarian tag dengan koma ("gaming, flagship") mengembalikan 0 hasil. Itu sesuai
+   desain DB (AND antar-tag), bukan bug terpisah.
+2. Beban bundel data `PRODUCTS` statis. Tidak diukur.
+3. Query ganda `join(brand)` untuk `search` bersama `brand`. Berjalan benar di
+   produksi (5 hasil).
+4. Overflow slider 360 px dan kontras warna. Sudah tercatat sebagai UI-03 dan UI-07
+   pada audit UI.
+5. Perbandingan satu produk. Pesan "Pilih Minimal 1 Perangkat Pembanding" tampil
+   dengan benar.
+6. Spasi di pencarian UI katalog. Sisi klien sudah memotong spasi; hanya pemanggilan
+   API langsung yang terpengaruh (masuk BUG-08).
+7. Dugaan modal tidak menangkap Tab. Kode menanganinya; Tab tidak diuji secara
+   interaktif.
 
 ## 4. Fixing Bug
 
@@ -124,16 +138,16 @@ daftar fitur disesuaikan: urutan dan reset tidak dihitung sebagai fitur baru.
 | --- | --- | --- | --- |
 | Frontend `npm run test:ci` | 208 passed, 0 failed, 0 skipped | 288 passed, 0 failed, 0 skipped | Log CI run [46697379931](https://github.com/FirmanFelixNduru/RPLWeb/actions/runs/46697379931) (baseline), [46802931649](https://github.com/FirmanFelixNduru/RPLWeb/actions/runs/46802931649) (sesudah) |
 | Backend di CI (PostgreSQL) | 471 run, 0 failed, 0 skipped | 496 run, 0 failed, 0 skipped | Log CI yang sama. Tiga modul PostgreSQL berjalan di CI |
-| Lint | - | 0 error | Dicatat di PR #69 |
+| Lint | - | 0 error (8 warning `no-img-element` yang sudah ada sebelumnya) | `npm run lint` pada pohon gabungan 9 PR dan pada PR #69 |
 | Build | - | Berhasil | Job "Build tested commit" hijau |
 
 - CI `develop` untuk commit `ceaa531`:
   [46802931649](https://github.com/FirmanFelixNduru/RPLWeb/actions/runs/46802931649), hijau.
 - CI `main` untuk commit `b4bb0da`:
   [46804411894](https://github.com/FirmanFelixNduru/RPLWeb/actions/runs/46804411894), hijau.
-- Satu run tambahan untuk `b4bb0da`
+- Run `develop` untuk commit `b4bb0da`
   ([46805530460](https://github.com/FirmanFelixNduru/RPLWeb/actions/runs/46805530460))
-  masih berjalan saat laporan ini ditulis. Statusnya belum diverifikasi.
+  dari penyelarasan `develop` dengan `main`, hijau.
 
 ### Rilis
 
@@ -142,9 +156,10 @@ daftar fitur disesuaikan: urutan dan reset tidak dihitung sebagai fitur baru.
 
 ### Verifikasi produksi
 
-Baris tanpa catatan diulang pada 2 Desember 2026 saat penulisan laporan. Baris
-bertanda * tidak diulang dan berasal dari sesi uji pada 2 Desember 2026. Baris
-bertanda "dari sesi uji" berasal dari catatan sesi uji browser dan tidak diulang.
+Semua pemeriksaan di bawah dijalankan pada 2 Desember 2026, setelah rilis v1.3.0
+dan setelah Render men-deploy `main`. Kolom "Lingkungan" menyebut tempat uji
+browser: Production (`comparebuy-livid.vercel.app`) atau Preview (build `develop`
+yang kodenya sama dengan `main`).
 
 | Pemeriksaan | Hasil |
 | --- | --- |
@@ -153,20 +168,20 @@ bertanda "dari sesi uji" berasal dari catatan sesi uji browser dan tidak diulang
 | `GET /api/products?tags=a%00b` | 200 (sebelumnya 503) |
 | `GET /api/products/sm-001%00` | 400 |
 | `GET /api/products?search=%25` | total 0 |
-| `GET /api/products?search=_` * | total 0 |
-| `GET /api/products?brand=sam%25` * | total 0 |
+| `GET /api/products?search=_` | total 0 |
+| `GET /api/products?brand=sam%25` | total 0 |
 | `GET /api/products?search=%20%20iphone%20%20` | total 1 (iPhone 15 Pro Max) |
 | `GET /api/products?sort_by=name` | urutan casefold: True; urutan ASCII: False |
 | `POST /api/compare` untuk sm-001, sm-004, sm-005 | storage: pemenang sm-004. refresh_rate: seri ketiganya. gpu: tanpa pemenang |
-| Browser: wizard TWS, budget | Reset ke Rp1.000.000–Rp2.500.000 *dari sesi uji, tidak diulang* |
-| Browser: dock dua tab | Kedua tab berakhir dengan 2 dari 4 produk *dari sesi uji* |
-| Browser: modal setelah tab Garansi | Terbuka di Spesifikasi *dari sesi uji* |
-| Browser: dock penuh | 16 tombol tambah nonaktif, dengan pesan inline *dari sesi uji* |
-| Browser: kategori Laptop | Samsung nonaktif *dari sesi uji* |
-| Browser: URL `?kategori=laptop&urut=price_asc` | Kategori laptop dan urut harga, 5 produk *dari sesi uji* |
-| Browser: `/compare?ids=sm-005,sm-001,zz-999,sm-001` | 2 produk, urutan ID, pesan ID diabaikan, tanpa tombol hapus *dari sesi uji* |
-| Browser: wizard saat API diblokir | Banner fallback tampil *dari sesi uji* |
-| Browser: "Salin hasil" | Teks sesuai dengan yang diharapkan (diuji dengan `writeText` stub) *dari sesi uji* |
+| Browser (Preview): wizard TWS, budget | Slider reset ke Rp1.000.000–Rp2.500.000 |
+| Browser (Production): dock dua tab | Kedua tab berakhir dengan 2 dari 4 produk di `localStorage` dan di indikator dock |
+| Browser (Production): modal setelah tab Garansi | Produk berikutnya terbuka di Spesifikasi; tombol berlabel "Hapus dari Dock" |
+| Browser (Production): dock penuh (4/4) | 16 tombol tambah nonaktif, dengan pesan inline tanpa `alert()` |
+| Browser (Preview): kategori Laptop | ASUS, Apple, Lenovo aktif; Samsung nonaktif; badge "Kategori: Laptop" |
+| Browser (Preview): URL `?kategori=laptop&urut=price_asc` | Kategori laptop dan urut harga dipulihkan, 5 produk |
+| Browser (Preview): `/compare?ids=sm-005,sm-001,zz-999,sm-001` | 2 produk dengan urutan ID, pesan ID diabaikan, tombol Salin tautan ada, tanpa tombol hapus |
+| Browser (Production): wizard saat `fetch` ke API diblokir di tab uji | Banner `role="status"` "Layanan rekomendasi tidak tersedia atau menolak sementara..." tampil |
+| Browser (Production): "Salin hasil" (tinggi 44 px) | Teks berisi kategori, budget, skenario, dan 3 peringkat rupiah id-ID; konfirmasi "Hasil disalin ke clipboard." (`writeText` di-stub) |
 
 ## 7. Review dan kualitas proses
 
