@@ -5,6 +5,7 @@ import { Scale, Plus, Trash2, Loader2, Info, Link2, Check } from 'lucide-react';
 import { useCompare } from '@/context/CompareContext';
 import { compareProducts } from '@/lib/api';
 import ComparisonMatrix from '@/components/compare/ComparisonMatrix';
+import ReviewLinksSummary from '@/components/compare/ReviewLinksSummary';
 import { PRODUCTS } from '@/data/products';
 import { parseCompareIds, buildCompareUrl, describeCompareLinkIssues } from '@/lib/compareLink';
 
@@ -287,6 +288,10 @@ export default function ComparePage() {
           winSummary={comparisonData?.win_summary}
           tiedSectorsSummary={comparisonData?.tied_sectors_summary}
         />
+      )}
+
+      {!loading && !loadError && compareList.length >= 2 && (
+        <ReviewLinksSummary products={comparisonData?.products || compareList} />
       )}
     </div>
   );

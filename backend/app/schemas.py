@@ -2,8 +2,11 @@
 CompareBuy Backend — Pydantic Models & Schemas
 """
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
-from typing import Optional
+from datetime import date
+from typing import Literal, Optional
 from enum import Enum
+
+from app.services import external_reviews as ext_reviews
 
 
 # ──────────────────────────────────────────────
@@ -270,3 +273,46 @@ class PriceResponse(BaseModel):
     product_name: str
     prices: list[MarketplacePrice]
     last_updated: str
+
+
+# ──────────────────────────────────────────────
+# External reviews (curated, link-first)
+# ──────────────────────────────────────────────
+ExternalPlatform = Literal["youtube", "reddit", "gsmarena", "x", "tokopedia", "shopee", "kaskus"]
+ExternalSourceType = Literal["video_review", "editorial_review", "community_post", "user_comment"]
+
+
+class ExternalReview(BaseModel):
+    """Validated external review. Text is sanitised and the link must be an allow-listed https URL."""
+    id: str = Field(..., max_length=64, pattern=r"^rev-[a-z0-9-]+$")
+    product_id: str = Field(..., min_length=1, max_length=50)
+    platform: ExternalPlatform
+    author: str = Field(..., min_length=1, max_length=120)
+    title: Optional[str] = Field(default=None, max_length=240)
+    excerpt: str = Field(..., min_length=ext_reviews.EXCERPT_MIN_LENGTH, max_length=ext_reviews.EXCERPT_MAX_LENGTH)
+    sentiment: Optional[Literal["positive", "mixed", "negative"]] = None
+    language: Literal["id", "en"]
+    published_at: date
+    source_url: str = Field(..., max_length=512)
+    captured_at: date
+    verified_by: Literal["api-check", "browser-check", "manual-curation"]
+    source_type: ExternalSourceType
+
+    @field_validator("author", "title", "excerpt", mode="before")
+    @classmethod
+    def sanitize_text_fields(cls, v):
+        if v is None:
+            return v
+        if not isinstance(v, str):
+            raise ValueError("Harus berupa teks.")
+        return ext_reviews.sanitize_text(v)
+
+    @model_validator(mode="after")
+    def validate_source(self) -> "ExternalReview":
+        if not ext_reviews.is_safe_source_url(self.source_url, self.platform):
+            raise ValueError(
+                "source_url harus https:// dengan hostname persis di daftar domain platform yang sama."
+            )
+        if self.title == "":
+            self.title = None
+        return self

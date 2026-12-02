@@ -1083,7 +1083,7 @@ function reviewSurfaces(review) {
   const item = { ...product('sm-001'), review_sentiment: review };
   const { tree } = comparisonHarness().card(item);
   const card = findElements(tree, (node) => node.props.className?.includes('justify-between pt-2 border-t'))[0];
-  const TabReviews = loadSource('components/product/TabReviews.js').default;
+  const TabReviews = loadSource('components/product/TabReviews.js', { './ExternalReviewCards': { __esModule: true, default: () => null } }).default;
   return [card, TabReviews({ product: item })];
 }
 

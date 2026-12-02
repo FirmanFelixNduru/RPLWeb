@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.services import scrape_worker
 from app.core.db import is_db_connected, is_fallback_allowed
-from app.routers import catalog, scoring, compare, prices
+from app.routers import catalog, scoring, compare, prices, external_reviews
 from app.security import RenderSchemeMiddleware
 
 logger = logging.getLogger(__name__)
@@ -78,6 +78,7 @@ app.include_router(catalog.router)
 app.include_router(scoring.router)
 app.include_router(compare.router)
 app.include_router(prices.router)
+app.include_router(external_reviews.router)
 
 
 # ──────────────────────────────────────────────
