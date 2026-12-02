@@ -13,6 +13,7 @@ commit dan waktu pengujiannya.
 | [Deskripsi aplikasi](deskripsi-aplikasi.md) | Fitur yang diimplementasikan, stack, API, dan batas klaim data |
 | [Arsitektur folder](ARSITEKTUR.md) | Pohon folder frontend dan backend, alur request, alasan pemisahan, alternatif ditolak, dan utang teknis |
 | [P11](p11/README.md) | Branch rilis, 200 unit test, gate CI/CD, screenshot, dan hasil merah/hijau |
+| [P13](p13/README.md) | Review bug, perbaikan, dan fitur kecil pada v1.3.0: 15 bug ditemukan, 10 diperbaiki, 5 ditunda |
 | [Release 1.1.0](https://github.com/FirmanFelixNduru/RPLWeb/releases/tag/v1.1.0) | Paket bukti produksi final dan screenshot rilis |
 
 Versi dependency mengacu pada [package.json](../frontend/package.json) dan
