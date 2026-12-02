@@ -126,7 +126,7 @@ def list_products(
     elif sort_by == "price_desc":
         products.sort(key=lambda p: p.price, reverse=True)
     elif sort_by == "name":
-        products.sort(key=lambda p: p.name)
+        products.sort(key=lambda p: p.name.casefold())
     else:  # "score"
         products.sort(
             key=lambda p: (

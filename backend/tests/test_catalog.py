@@ -550,6 +550,14 @@ class TestCatalogSearchInputs(PostgresCatalogTestCase):
         self.assertEqual(self.ids("search=awet_banget"), ["pgt-005"])
         self.assertEqual(self.ids("search=awetxbanget"), [])
 
+    def test_sort_by_name_is_case_insensitive(self):
+        """#54: nama berawalan huruf kecil ('iGamma') tidak jatuh setelah huruf besar"""
+        self.session.query(Product).filter(Product.id == "pgt-005").update({"name": "iGamma Buds"})
+        self.session.flush()
+        names = [p["name"] for p in self.get("sort_by=name&per_page=100").json()["products"]]
+        self.assertEqual(names, sorted(names, key=str.casefold))
+        self.assertEqual(names.index("iGamma Buds"), names.index("Gamma Watch") + 1)
+
     def test_search_and_brand_edge_whitespace_is_trimmed(self):
         """#53: '  alpha  ' sama dengan 'alpha'"""
         self.assertEqual(sorted(self.ids("search=%20%20alpha%20%20")), sorted(self.ids("search=alpha")))

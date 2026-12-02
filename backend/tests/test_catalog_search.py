@@ -115,5 +115,25 @@ class TestFallbackWildcardAndTrim(unittest.TestCase):
         self.assertEqual(padded["total"], plain["total"])
 
 
+class TestSortByNameCaseInsensitive(unittest.TestCase):
+    """#54 - sort_by=name tidak boleh membedakan huruf besar/kecil (jalur fallback)."""
+
+    def test_fallback_name_sort_is_casefolded(self):
+        app.dependency_overrides[get_db] = _no_session
+        try:
+            with patch.dict(os.environ, FALLBACK_ENV):
+                res = TestClient(app).get("/api/products?sort_by=name&per_page=100")
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+        self.assertEqual(res.status_code, 200, res.text)
+        names = [p["name"] for p in res.json()["products"]]
+        self.assertGreater(len(names), 1)
+        self.assertEqual(names, sorted(names, key=str.casefold))
+        # iPhone / iPad (huruf kecil di awal) tidak boleh jatuh setelah 'Xiaomi'
+        lowered = [n.casefold() for n in names]
+        self.assertLess(lowered.index(next(n for n in lowered if n.startswith("ip"))),
+                        lowered.index(next(n for n in lowered if n.startswith("xiaomi"))))
+
+
 if __name__ == "__main__":
     unittest.main()

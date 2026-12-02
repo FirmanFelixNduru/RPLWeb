@@ -147,7 +147,7 @@ def get_catalog_products(
     elif sort_by == "price_desc":
         models.sort(key=lambda p: p.price, reverse=True)
     elif sort_by == "name":
-        models.sort(key=lambda p: p.name)
+        models.sort(key=lambda p: p.name.casefold())
     else:  # "score"
         models.sort(
             key=lambda p: (
