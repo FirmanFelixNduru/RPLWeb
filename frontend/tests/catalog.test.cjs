@@ -387,7 +387,7 @@ test('four-product limit, removal at capacity and product detail action retain e
   for (const item of PRODUCTS.slice(0, 4)) harness.card(item).button.props.onClick();
   harness.card(PRODUCTS[4]).button.props.onClick();
   assert.equal(harness.context().compareList.length, 4);
-  assert.equal(harness.alerts.length, 1);
+  assert.equal(harness.alerts.length, 0, "dock full must not use alert(); inline message instead");
   harness.card(PRODUCTS[0]).button.props.onClick();
   assert.equal(harness.context().compareList.length, 3);
   const { tree } = harness.card(PRODUCTS[1]);
