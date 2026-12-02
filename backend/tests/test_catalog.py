@@ -525,5 +525,15 @@ class TestCatalogDataConsistency(PostgresCatalogTestCase):
         self.assertEqual(self.ids("category=tws"), ["pgt-005"])
 
 
+class TestCatalogSearchInputs(PostgresCatalogTestCase):
+    """P13 #52/#53/#54: input pencarian dan urutan nama diuji langsung di PostgreSQL."""
+
+    def test_nul_in_search_or_brand_is_not_503(self):
+        """#52: search=a%00b dan brand=%00 tidak boleh menjadi 503 'Database service unavailable'"""
+        for params in ("search=a%00b", "brand=%00", "search=%00&brand=%00"):
+            res = self.get(params)
+            self.assertIn(res.status_code, (200, 422), msg=f"{params}: {res.status_code} {res.text}")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

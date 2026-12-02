@@ -1,0 +1,80 @@
+"""
+CompareBuy — Catalog search input handling (P13: #52, #53, #54).
+Berjalan lokal tanpa PostgreSQL: jalur fallback in-memory + repository di-mock.
+Padanan PostgreSQL ada di tests/test_catalog.py (TestCatalogSearchInputs).
+"""
+import os
+import unittest
+from unittest.mock import patch, MagicMock
+
+from fastapi.testclient import TestClient
+from sqlalchemy.exc import DataError, OperationalError
+
+from app.main import app
+from app.core.db import get_db
+from app.repositories import catalog_repo
+
+FALLBACK_ENV = {"APP_ENV": "test", "ALLOW_CATALOG_FALLBACK": "true", "RENDER": ""}
+PROD_ENV = {"APP_ENV": "production", "ALLOW_CATALOG_FALLBACK": "false", "RENDER": ""}
+
+
+def _fake_session():
+    yield MagicMock()
+
+
+def _no_session():
+    yield None
+
+
+class _MockedDbCase(unittest.TestCase):
+    """Router dengan session palsu; repository diganti mock."""
+
+    def setUp(self):
+        self.client = TestClient(app)
+        app.dependency_overrides[get_db] = _fake_session
+
+    def tearDown(self):
+        app.dependency_overrides.pop(get_db, None)
+
+
+class TestNulInput(_MockedDbCase):
+    """#52 - NUL di search/brand tidak boleh menjadi 503."""
+
+    def test_nul_is_stripped_before_reaching_repository(self):
+        with patch.dict(os.environ, PROD_ENV), \
+             patch.object(catalog_repo, "get_catalog_products", return_value=([], 0)) as repo:
+            res = self.client.get("/api/products?search=a%00b&brand=%00")
+        self.assertEqual(res.status_code, 200, res.text)
+        kwargs = repo.call_args.kwargs
+        self.assertEqual(kwargs["search"], "ab")
+        self.assertEqual(kwargs["brand"], "")
+
+    def test_data_error_is_422_not_503(self):
+        err = DataError("stmt", {}, Exception("invalid data"))
+        with patch.dict(os.environ, PROD_ENV), \
+             patch.object(catalog_repo, "get_catalog_products", side_effect=err):
+            res = self.client.get("/api/products?search=x")
+        self.assertEqual(res.status_code, 422, res.text)
+
+    def test_connection_error_in_production_stays_503(self):
+        err = OperationalError("stmt", {}, Exception("connection refused"))
+        with patch.dict(os.environ, PROD_ENV), \
+             patch.object(catalog_repo, "get_catalog_products", side_effect=err):
+            res = self.client.get("/api/products?search=x")
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.json()["detail"], "Database service unavailable")
+
+
+class TestFallbackNulInput(unittest.TestCase):
+    def test_fallback_nul_search_returns_200(self):
+        app.dependency_overrides[get_db] = _no_session
+        try:
+            with patch.dict(os.environ, FALLBACK_ENV):
+                res = TestClient(app).get("/api/products?search=a%00b&brand=%00")
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+        self.assertEqual(res.status_code, 200, res.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
