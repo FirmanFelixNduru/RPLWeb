@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const MAX_COMPARE = 4;
 const STORAGE_KEY = 'comparebuy_dock';
+export const COMPARE_FULL_MESSAGE = `Dock penuh: maksimal ${MAX_COMPARE} produk. Hapus salah satu produk untuk menambah yang lain.`;
 
 export function sanitizeCompareList(items) {
   if (!Array.isArray(items)) return [];
@@ -30,6 +31,8 @@ function readStoredList(fallback) {
 
 const CompareContext = createContext({
   compareList: [],
+  isCompareFull: false,
+  compareFullMessage: COMPARE_FULL_MESSAGE,
   addToCompare: () => {},
   removeFromCompare: () => {},
   isInCompare: () => false,
@@ -99,8 +102,8 @@ export function CompareProvider({ children }) {
     }
 
     if (current.length >= MAX_COMPARE) {
+      // Dock penuh: tombol di-disable dan pesan inline tampil di UI (tanpa alert()).
       setCompareList(current);
-      alert(`Maksimal perbandingan adalah ${MAX_COMPARE} produk sekaligus. Hapus salah satu produk terlebih dahulu.`);
       return false;
     }
 
@@ -136,6 +139,8 @@ export function CompareProvider({ children }) {
     <CompareContext.Provider
       value={{
         compareList,
+        isCompareFull: compareList.length >= MAX_COMPARE,
+        compareFullMessage: COMPARE_FULL_MESSAGE,
         addToCompare,
         removeFromCompare,
         isInCompare,

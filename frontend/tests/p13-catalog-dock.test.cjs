@@ -64,13 +64,15 @@ function makeTab(store) {
       if (at >= 0) listeners.splice(at, 1);
     },
   };
-  const globals = { localStorage, window: win, queueMicrotask: (fn) => fn(), console: { warn() {} }, alert: () => {} };
+  const alerts = [];
+  const globals = { localStorage, window: win, queueMicrotask: (fn) => fn(), console: { warn() {} }, alert: (message) => alerts.push(message) };
   const hooks = mountHooks((react) => {
     const loaded = loadSource('context/CompareContext.js', { react }, globals);
     return loaded.CompareProvider({ children: null });
   });
   return {
     listeners,
+    alerts,
     ctx: () => hooks.rerender().props.value,
     emit: (event) => listeners.filter((entry) => entry.type === 'storage').forEach((entry) => entry.fn(event)),
     unmount: hooks.unmount,
@@ -204,4 +206,87 @@ test('#55 modal: closing and reopening resets the tab; switching tabs inside one
   assert.equal(modal.render(), null);
   modal.state.context = modalContext();
   assert.equal(modal.activeTab(), 'TabSpecs');
+});
+
+const FULL_MESSAGE = 'Dock penuh: maksimal 4 produk. Hapus salah satu produk untuk menambah yang lain.';
+const buttonsByText = (tree, label) => findAll(tree, (node) => node.type === 'button' && textOf(node) === label);
+
+test('#56 dock: adding a fifth product is refused without alert() and reports a full dock', () => {
+  const store = new Map();
+  const tab = makeTab(store);
+  for (const id of ['a', 'b', 'c']) tab.ctx().addToCompare(item(id));
+  assert.equal(tab.ctx().isCompareFull, false);
+  tab.ctx().addToCompare(item('d'));
+  assert.equal(tab.ctx().isCompareFull, true);
+  assert.equal(tab.ctx().compareFullMessage, FULL_MESSAGE);
+  assert.equal(tab.ctx().addToCompare(item('e')), false);
+  assert.deepEqual(ids(tab.ctx().compareList), ['a', 'b', 'c', 'd']);
+  assert.equal(tab.alerts.length, 0, 'alert() must not be used');
+  tab.ctx().removeFromCompare('a');
+  assert.equal(tab.ctx().isCompareFull, false);
+});
+
+test('#56 modal: product already in the dock offers the real action, Hapus dari Dock', () => {
+  const calls = [];
+  const modal = mountModal(modalContext({ isInCompare: () => true, addToCompare: (p) => calls.push(p.id) }));
+  const tree = modal.render();
+  assert.equal(buttonsByText(tree, 'Hapus dari Dock').length, 2, 'desktop and mobile buttons');
+  assert.equal(buttonsByText(tree, 'Tersimpan di Dock').length + buttonsByText(tree, 'Tersimpan di Dock Komparasi').length, 0);
+  buttonsByText(tree, 'Hapus dari Dock')[0].props.onClick();
+  assert.deepEqual(calls, ['pixel']);
+});
+
+test('#56 modal: full dock disables Tambah ke Komparasi and announces it inline via aria-live', () => {
+  const modal = mountModal(modalContext({ isCompareFull: true, compareFullMessage: FULL_MESSAGE }));
+  const tree = modal.render();
+  const add = buttonsByText(tree, 'Tambah ke Komparasi');
+  assert.equal(add.length, 2);
+  for (const button of add) {
+    assert.equal(button.props.disabled, true);
+    assert.equal(button.props['aria-describedby'], 'product-dock-status');
+  }
+  const status = findAll(tree, (node) => node.props.id === 'product-dock-status')[0];
+  assert.equal(status.props.role, 'status');
+  assert.equal(status.props['aria-live'], 'polite');
+  assert.equal(textOf(status), FULL_MESSAGE);
+});
+
+test('#56 modal: a full dock does not block removing the product already in it; free dock keeps add enabled', () => {
+  const inDock = buttonsByText(mountModal(modalContext({ isCompareFull: true, isInCompare: () => true })).render(), 'Hapus dari Dock');
+  assert.equal(inDock.length, 2);
+  for (const button of inDock) assert.ok(!button.props.disabled);
+  const free = mountModal(modalContext({ isCompareFull: false }));
+  const tree = free.render();
+  for (const button of buttonsByText(tree, 'Tambah ke Komparasi')) assert.ok(!button.props.disabled);
+  assert.equal(textOf(findAll(tree, (node) => node.props.id === 'product-dock-status')[0]), '');
+});
+
+function renderCard(context) {
+  const ProductCard = loadSource('components/catalog/ProductCard.js', {
+    '@/context/CompareContext': { useCompare: () => context },
+  }).default;
+  const tree = ProductCard({ product: { ...modalProduct('card-1'), specs: {}, scores: {} } });
+  return findAll(tree, (node) => node.type === 'button' && Object.hasOwn(node.props, 'aria-pressed'))[0];
+}
+
+test('#56 card: the add button is disabled when the dock is full, but the in-dock card can still remove', () => {
+  const base = { addToCompare() {}, openProductModal() {}, compareFullMessage: FULL_MESSAGE };
+  assert.equal(renderCard({ ...base, isInCompare: () => false, isCompareFull: true }).props.disabled, true);
+  assert.ok(!renderCard({ ...base, isInCompare: () => false, isCompareFull: false }).props.disabled);
+  assert.ok(!renderCard({ ...base, isInCompare: () => true, isCompareFull: true }).props.disabled);
+});
+
+test('#56 floating dock: shows an aria-live status with the message only when the dock is full', () => {
+  const render = (isCompareFull) => loadSource('components/layout/FloatingDock.js', {
+    'next/link': { __esModule: true, default: () => null },
+    'next/navigation': { usePathname: () => '/catalog' },
+    '@/context/CompareContext': { useCompare: () => ({
+      compareList: [item('a')], removeFromCompare() {}, clearCompare() {}, isCompareFull, compareFullMessage: FULL_MESSAGE,
+    }) },
+  }).default();
+  for (const [full, expected] of [[true, FULL_MESSAGE], [false, '']]) {
+    const status = findAll(render(full), (node) => node.props.role === 'status')[0];
+    assert.equal(status.props['aria-live'], 'polite');
+    assert.equal(textOf(status), expected);
+  }
 });
