@@ -36,6 +36,8 @@ class UsageScenario(str, Enum):
 class MarketplacePriceSource(str, Enum):
     SCRAPED = "scraped"
     FALLBACK = "fallback"
+    SERPAPI = "serpapi"
+    BRAND_JSONLD = "brand_jsonld"
 
 
 # ──────────────────────────────────────────────
@@ -278,7 +280,9 @@ class PriceResponse(BaseModel):
 # ──────────────────────────────────────────────
 # External reviews (curated, link-first)
 # ──────────────────────────────────────────────
-ExternalPlatform = Literal["youtube", "reddit", "gsmarena", "x", "tokopedia", "shopee", "kaskus"]
+ExternalPlatform = Literal[
+    "youtube", "reddit", "gsmarena", "x", "tokopedia", "shopee", "kaskus", "jagatreview", "yangcanggih"
+]
 ExternalSourceType = Literal["video_review", "editorial_review", "community_post", "user_comment"]
 
 
