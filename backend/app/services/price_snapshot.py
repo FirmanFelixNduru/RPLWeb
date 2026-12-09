@@ -37,6 +37,20 @@ def get_snapshot_ttl_hours() -> float:
     return value if value > 0 else DEFAULT_TTL_HOURS
 
 
+def legacy_scraper_enabled() -> bool:
+    """The slow HTML marketplace scraper is opt-in (ENABLE_LEGACY_HTML_SCRAPER=true); tests keep it on."""
+    raw = os.getenv("ENABLE_LEGACY_HTML_SCRAPER", "").strip().lower()
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    return get_app_env() == "test"
+
+
+async def _reference_only(product_id: str, product_name: str) -> PriceResponse:
+    return scraper.build_price_response(product_id, product_name, [])
+
+
 def _brand_of(product_name: str) -> str:
     parts = product_name.split()
     return parts[0].lower() if parts else ""
@@ -117,6 +131,28 @@ async def refresh(product_id: str, product_name: str) -> Optional[PriceResponse]
     return scraper.build_price_response(product_id, product_name, offers, now_label=_label(datetime.now(timezone.utc), False))
 
 
+async def prewarm(products: list[tuple[str, str]], *, force: bool = False) -> dict:
+    """Fill live snapshots for (product_id, name) pairs; idempotent and safe against provider failures.
+
+    Products whose snapshot is still fresh are skipped unless `force`, which keeps the SerpAPI budget intact.
+    """
+    stats = {"refreshed": 0, "fresh": 0, "no_offers": 0, "failed": 0}
+    for product_id, product_name in products:
+        try:
+            if not force:
+                snapshot = await read_snapshot(product_id, product_name)
+                if snapshot is not None and not snapshot[1]:
+                    stats["fresh"] += 1
+                    continue
+            result = await refresh(product_id, product_name)
+        except Exception as exc:
+            logger.warning("Price prewarm failed for %s: %s", product_id, type(exc).__name__)
+            stats["failed"] += 1
+            continue
+        stats["refreshed" if result is not None else "no_offers"] += 1
+    return stats
+
+
 async def _background_refresh(product_id: str, product_name: str) -> None:
     try:
         await refresh(product_id, product_name)
@@ -140,6 +176,9 @@ async def get_prices(
     product_name: str,
     legacy: Callable[[str, str], Awaitable[PriceResponse]],
 ) -> PriceResponse:
+    legacy_on = legacy_scraper_enabled()
+    if not legacy_on:
+        legacy = _reference_only  # instant, labelled fallback offers instead of a 15-35 s HTML scrape
     snapshot = await read_snapshot(product_id, product_name)
 
     if snapshot is not None:
@@ -149,6 +188,8 @@ async def get_prices(
         if providers_available(product_name):
             _schedule_refresh(product_id, product_name)
             return response
+        if not legacy_on:
+            return response  # no provider and no scraper: the stale live snapshot beats reference prices
         try:
             return await legacy(product_id, product_name)
         except Exception:

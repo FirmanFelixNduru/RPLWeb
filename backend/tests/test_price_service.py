@@ -1382,6 +1382,11 @@ class TestPriceProductIdentityConsistency(unittest.TestCase):
         self.addCleanup(price_rate_limiter.reset)
         app.dependency_overrides[check_price_rate_limit] = lambda: "testclient"
         self.client = TestClient(app)
+        # These tests exercise the legacy scraper path under production-like APP_ENV values: keep it on
+        # and make sure the live providers never touch the network.
+        self.stack.enter_context(patch.dict(os.environ, {"ENABLE_LEGACY_HTML_SCRAPER": "true"}))
+        self.stack.enter_context(patch("app.services.price_providers.fetch_brand_offers", AsyncMock(return_value=[])))
+        self.stack.enter_context(patch("app.services.price_providers.fetch_serpapi_offers", AsyncMock(return_value=[])))
 
     def _dummy_price_response(self, product_id: str, product_name: str) -> PriceResponse:
         return PriceResponse(

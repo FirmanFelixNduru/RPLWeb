@@ -20,6 +20,7 @@ jobs:
     env:
       PYTHONUTF8: "1"
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
     defaults:
       run:
         working-directory: backend
@@ -48,3 +49,7 @@ jobs:
       - name: Sync feeds into external_reviews
         if: steps.secret.outputs.configured == 'true'
         run: python scripts/sync_realtime_feeds.py
+      - name: Pre-warm live price snapshots
+        if: steps.secret.outputs.configured == 'true'
+        continue-on-error: true
+        run: python scripts/sync_realtime_prices.py

@@ -314,3 +314,14 @@ ditolak). Batch 1 dan 2 berisi 28 produk baru (total katalog 48). Untuk
 batch berikutnya: taruh file JSON baru di folder itu, tambahkan ulasan kurasinya ke
 `external_reviews_seed.json`, lalu jalankan `python seed.py` (idempoten). Katalog frontend statis
 (`frontend/src/data/products.js`) belum memuat produk batch; produk batch tampil lewat API.
+
+### Pre-warm snapshot harga dan diagnosis provider (v1.5.1)
+
+- `GET /health` menampilkan `price_providers`: `serpapi_configured` (true bila `SERPAPI_API_KEY` terbaca, key tidak pernah
+  ditampilkan), `brand_jsonld`, `legacy_html_scraper` dan `snapshot_ttl_hours`. Cek ini dulu bila harga masih "fallback".
+- Brand JSON-LD Samsung kini memakai halaman smartphone, tablet, jam tangan dan audio `samsung.com/id`.
+- Tanpa data live, produk katalog mendapat tiga penawaran acuan (Tokopedia, Shopee, Lazada: harga katalog, tautan pencarian,
+  `source: fallback`) secara instan. Scraper HTML lama hanya aktif bila `ENABLE_LEGACY_HTML_SCRAPER=true`.
+- `python scripts/sync_realtime_prices.py [--force]` (dari folder `backend`, butuh `DATABASE_URL`) mengisi snapshot untuk semua
+  produk; yang masih segar dilewati. Workflow `realtime-sync.yml` menjalankannya setelah sinkronisasi ulasan. Secret
+  `SERPAPI_API_KEY` di GitHub bersifat opsional; tanpa itu hanya Brand JSON-LD yang dipakai.

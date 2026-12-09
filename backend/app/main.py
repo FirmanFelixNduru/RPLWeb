@@ -95,15 +95,27 @@ def root():
     }
 
 
+def _price_providers_status() -> dict:
+    """Non-secret provider flags so operators can check configuration without exposing any key."""
+    from app.services import price_providers, price_snapshot
+
+    return {
+        "serpapi_configured": price_providers.get_serpapi_key() is not None,
+        "brand_jsonld": True,
+        "legacy_html_scraper": price_snapshot.legacy_scraper_enabled(),
+        "snapshot_ttl_hours": price_snapshot.get_snapshot_ttl_hours(),
+    }
+
+
 @app.get("/health")
 def health_check(response: Response):
     """Health readiness check verifying database connectivity."""
     db_ok = is_db_connected()
     if db_ok:
-        return {"status": "ok", "database": "connected"}
+        return {"status": "ok", "database": "connected", "price_providers": _price_providers_status()}
 
     if not is_fallback_allowed():
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"status": "unavailable", "database": "disconnected"}
 
-    return {"status": "degraded", "database": "disconnected", "fallback": "enabled"}
+    return {"status": "degraded", "database": "disconnected", "fallback": "enabled", "price_providers": _price_providers_status()}
