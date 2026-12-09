@@ -5,6 +5,7 @@ CompareBuy — Curated Product Database
 from app.schemas import (
     Product, ProductSpecs, ReviewSentiment, WarrantyInfo, ProductCategory
 )
+from app.data.catalog_loader import load_catalog_batches
 
 PRODUCTS: list[Product] = [
     # ═══════════════════════════════════════════
@@ -1344,29 +1345,38 @@ PRODUCTS: list[Product] = [
     ),
 ]
 
+# Modular batches (app/data/catalog_batches/*.json). `PRODUCTS` stays the 20 curated products that mirror the
+# frontend static dataset; `ALL_PRODUCTS` adds the batches and is what the API fallback and the seeder use.
+BATCH_PRODUCTS: list[Product] = load_catalog_batches()
+_curated_ids = {p.id for p in PRODUCTS}
+for _product in BATCH_PRODUCTS:
+    if _product.id in _curated_ids:
+        raise ValueError(f"Batch product id {_product.id!r} duplicates a curated product")
+ALL_PRODUCTS: list[Product] = PRODUCTS + BATCH_PRODUCTS
+
 
 def get_all_products() -> list[Product]:
-    return PRODUCTS
+    return ALL_PRODUCTS
 
 
 def get_product_by_id(product_id: str) -> Product | None:
-    for p in PRODUCTS:
+    for p in ALL_PRODUCTS:
         if p.id == product_id:
             return p
     return None
 
 
 def get_products_by_category(category: str) -> list[Product]:
-    return [p for p in PRODUCTS if p.category.value == category]
+    return [p for p in ALL_PRODUCTS if p.category.value == category]
 
 
 def get_unique_brands() -> list[str]:
-    return sorted(set(p.brand for p in PRODUCTS))
+    return sorted(set(p.brand for p in ALL_PRODUCTS))
 
 
 def get_unique_tags() -> list[str]:
     tags = set()
-    for p in PRODUCTS:
+    for p in ALL_PRODUCTS:
         tags.update(p.tags)
     return sorted(tags)
 
@@ -1374,7 +1384,7 @@ def get_unique_tags() -> list[str]:
 def search_products(query: str) -> list[Product]:
     q = query.lower()
     results = []
-    for p in PRODUCTS:
+    for p in ALL_PRODUCTS:
         if (q in p.name.lower() or
             q in p.brand.lower() or
             q in p.description.lower() or

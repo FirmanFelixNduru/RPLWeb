@@ -64,6 +64,8 @@ test('#74 sanitizeReviews: membuang item tak lengkap, platform tak dikenal, atau
 test('#74 label dan tanggal: platform, tipe sumber, format tanggal Indonesia, nilai tak valid aman', () => {
   const { platformLabel, sourceTypeLabel, formatReviewDate } = lib();
   assert.equal(platformLabel('gsmarena'), 'GSMArena');
+  assert.equal(platformLabel('jagatreview'), 'Jagat Review');
+  assert.equal(platformLabel('yangcanggih'), 'YangCanggih');
   assert.equal(platformLabel('nope'), 'Sumber lain');
   assert.equal(platformLabel('__proto__'), 'Sumber lain');
   assert.equal(sourceTypeLabel('video_review'), 'Ulasan video');
@@ -216,4 +218,18 @@ test('#74 hook: loading -> ready dan gagal -> unavailable', async () => {
     { '@/lib/api': { getExternalReviews: async () => ({ reviews: [], unavailable: true }) } }, G, { productId: 'sm-002' });
   assert.match(text(await failing.settle()), /belum bisa dimuat/);
   failing.unmount();
+});
+
+// #80: domain artikel lokal ditambahkan ke whitelist (tetap ketat)
+test('#80 url: jagatreview.com dan yangcanggih.com diterima, mirip/subdomain lain ditolak', () => {
+  const { isSafeReviewUrl, sanitizeReviews } = lib();
+  for (const url of ['https://www.jagatreview.com/2025/01/review-x/', 'https://jagatreview.com/a', 'https://www.yangcanggih.com/review/x', 'https://yangcanggih.com/a']) {
+    assert.equal(isSafeReviewUrl(url), true, url);
+  }
+  for (const url of ['http://www.jagatreview.com/a', 'https://evil.jagatreview.com/a', 'https://jagatreview.com.evil.io/a',
+    'https://m.yangcanggih.com/a', 'https://www.jagatreview.com:444/a', 'https://user@www.yangcanggih.com/a']) {
+    assert.equal(isSafeReviewUrl(url), false, url);
+  }
+  const kept = sanitizeReviews([review({ id: 'j', platform: 'jagatreview', source_url: 'https://www.jagatreview.com/x', source_type: 'editorial_review' })]);
+  assert.equal(kept.length, 1);
 });

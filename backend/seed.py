@@ -15,7 +15,7 @@ from app.entities import (
     WarrantyInfo, Tag, ProductTag, Marketplace,
     MarketplaceLink
 )
-from app.data.fallback_catalog import PRODUCTS
+from app.data.fallback_catalog import ALL_PRODUCTS as PRODUCTS
 from app.repositories.external_review_repo import seed_external_reviews
 
 

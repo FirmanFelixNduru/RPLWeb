@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.services import scrape_worker
+from app.services import price_snapshot, scrape_worker
 from app.core.db import is_db_connected, is_fallback_allowed
 from app.routers import catalog, scoring, compare, prices, external_reviews
 from app.security import RenderSchemeMiddleware
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         print("👋 CompareBuy API shutting down...")
+        await price_snapshot.aclose()
         await prices.price_cache.aclose()
         await asyncio.to_thread(scrape_worker.shutdown_default_supervisor_executor)
 

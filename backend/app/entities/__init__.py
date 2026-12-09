@@ -214,12 +214,15 @@ class MarketplacePrice(Base):
     seller = Column(String(255), default="")
     url = Column(Text, nullable=False)
     available = Column(Boolean, default=True, nullable=False)
-    source = Column(String(20), nullable=False, default="fallback")  # "scraped" or "fallback"
+    source = Column(String(20), nullable=False, default="fallback")  # scraped | fallback | serpapi | brand_jsonld
     captured_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (
         CheckConstraint("price > 0", name="ck_marketplace_price_positive"),
-        CheckConstraint("source IN ('scraped', 'fallback')", name="ck_marketplace_price_source"),
+        CheckConstraint(
+            "source IN ('scraped', 'fallback', 'serpapi', 'brand_jsonld')",
+            name="ck_marketplace_price_source"
+        ),
         CheckConstraint(
             "url LIKE 'http://%' OR url LIKE 'https://%'",
             name="ck_marketplace_price_http_url"
@@ -252,7 +255,8 @@ class ExternalReview(Base):
     __table_args__ = (
         UniqueConstraint("product_id", "source_url", name="uq_external_review_product_url"),
         CheckConstraint(
-            "platform IN ('youtube', 'reddit', 'gsmarena', 'x', 'tokopedia', 'shopee', 'kaskus')",
+            "platform IN ('youtube', 'reddit', 'gsmarena', 'x', 'tokopedia', 'shopee', 'kaskus', "
+            "'jagatreview', 'yangcanggih')",
             name="ck_external_review_platform",
         ),
         CheckConstraint(

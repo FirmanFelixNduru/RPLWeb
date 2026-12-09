@@ -130,7 +130,12 @@ class TestFallbackWildcardAndTrim(unittest.TestCase):
         return res.json()
 
     def test_percent_search_matches_nothing(self):
-        self.assertEqual(self._get("search=%25")["total"], 0)
+        # "%" is a literal, never a wildcard: only products that really contain a percent sign match.
+        from app.data.fallback_catalog import get_all_products, search_products
+        expected = len(search_products("%"))
+        total = self._get("search=%25")["total"]
+        self.assertEqual(total, expected)
+        self.assertLess(total, len(get_all_products()))
 
     def test_percent_brand_matches_nothing(self):
         self.assertEqual(self._get("brand=sam%25")["total"], 0)

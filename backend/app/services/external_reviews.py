@@ -12,7 +12,9 @@ from urllib.parse import urlparse
 EXCERPT_MAX_LENGTH = 400
 EXCERPT_MIN_LENGTH = 10
 
-PLATFORMS = ("youtube", "reddit", "gsmarena", "x", "tokopedia", "shopee", "kaskus")
+PLATFORMS = (
+    "youtube", "reddit", "gsmarena", "x", "tokopedia", "shopee", "kaskus", "jagatreview", "yangcanggih",
+)
 SENTIMENTS = ("positive", "mixed", "negative")
 LANGUAGES = ("id", "en")
 VERIFIED_BY = ("api-check", "browser-check", "manual-curation")
@@ -27,6 +29,8 @@ ALLOWED_DOMAINS = (
     "tokopedia.com", "www.tokopedia.com",
     "shopee.co.id",
     "kaskus.co.id", "www.kaskus.co.id",
+    "jagatreview.com", "www.jagatreview.com",
+    "yangcanggih.com", "www.yangcanggih.com",
 )
 
 # A link must also belong to the platform it claims to come from.
@@ -38,6 +42,8 @@ PLATFORM_DOMAINS = {
     "tokopedia": ("tokopedia.com", "www.tokopedia.com"),
     "shopee": ("shopee.co.id",),
     "kaskus": ("kaskus.co.id", "www.kaskus.co.id"),
+    "jagatreview": ("jagatreview.com", "www.jagatreview.com"),
+    "yangcanggih": ("yangcanggih.com", "www.yangcanggih.com"),
 }
 
 _TAG_RE = re.compile(r"<[^>]*>")
