@@ -230,7 +230,7 @@ assert 'JSONB' in str(ProductSpecs.__table__.c.specifications.type.compile(diale
 
 if is_db_connected():
     session = SessionLocal()
-    assert session.query(Product).count() == 25  # 20 curated + 5 from catalog_batches/batch_1.json
+    assert session.query(Product).count() == 48  # 20 curated + 28 from catalog_batches/*.json
     assert session.query(MarketplacePrice).filter(
         MarketplacePrice.product_id == 'sm-001'
     ).count() >= snapshot_count + len(price_data['prices'])

@@ -1,5 +1,5 @@
 """
-CompareBuy — Tests: modular catalog batches, 25-product seed and 77 curated reviews (SQLite, no network).
+CompareBuy — Tests: modular catalog batches, 48-product seed and 146 curated reviews (SQLite, no network).
 """
 import json
 import os
@@ -35,8 +35,8 @@ def _batch_item(pid="zz-001"):
 class TestCatalogLoader(unittest.TestCase):
     def test_batch_1_is_part_of_the_catalog(self):
         ids = [p.id for p in PRODUCTS]
-        self.assertEqual(len(ids), 25)
-        self.assertEqual(len(set(ids)), 25)
+        self.assertEqual(len(ids), 48)
+        self.assertEqual(len(set(ids)), 48)
         self.assertTrue(BATCH_1_IDS <= set(ids))
         self.assertEqual({p.id: p.release_year for p in PRODUCTS if p.id in BATCH_1_IDS}, {i: 2025 for i in BATCH_1_IDS})
         self.assertEqual(len({p.category.value for p in PRODUCTS if p.id in BATCH_1_IDS}), 5)
@@ -89,11 +89,11 @@ class TestSeedingAllProducts(unittest.TestCase):
             return (db.query(ProductEntity).count(), db.query(ReviewEntity).count(),
                     db.query(func.count(func.distinct(ReviewEntity.product_id))).scalar())
 
-    def test_seed_loads_25_products_and_77_reviews_and_is_idempotent(self):
+    def test_seed_loads_48_products_and_146_reviews_and_is_idempotent(self):
         self.assertTrue(self.run_seed())
-        self.assertEqual(self.counts(), (25, 77, 25))
+        self.assertEqual(self.counts(), (48, 146, 48))
         self.assertTrue(self.run_seed())
-        self.assertEqual(self.counts(), (25, 77, 25))
+        self.assertEqual(self.counts(), (48, 146, 48))
 
     def test_every_product_has_at_least_three_reviews_in_the_database(self):
         self.run_seed()

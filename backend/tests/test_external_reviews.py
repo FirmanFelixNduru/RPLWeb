@@ -137,9 +137,9 @@ class TestSchema(unittest.TestCase):
 class TestSeedFile(unittest.TestCase):
     def test_seed_file_is_valid_and_complete(self):
         reviews = repo.load_seed_reviews()
-        self.assertEqual(len(reviews), 77)
-        self.assertEqual(len({r.id for r in reviews}), 77)
-        self.assertEqual(len({(r.product_id, r.source_url) for r in reviews}), 77)
+        self.assertEqual(len(reviews), 146)
+        self.assertEqual(len({r.id for r in reviews}), 146)
+        self.assertEqual(len({(r.product_id, r.source_url) for r in reviews}), 146)
         self.assertEqual({r.platform for r in reviews}, {"youtube", "gsmarena"})
 
     def test_every_catalog_product_has_at_least_three_reviews(self):
@@ -147,7 +147,7 @@ class TestSeedFile(unittest.TestCase):
         from app.data.fallback_catalog import ALL_PRODUCTS as PRODUCTS
         counts = Counter(r.product_id for r in repo.load_seed_reviews())
         catalog_ids = {p.id for p in PRODUCTS}
-        self.assertEqual(len(catalog_ids), 25)
+        self.assertEqual(len(catalog_ids), 48)
         self.assertEqual(set(counts), catalog_ids)
         for pid in catalog_ids:
             self.assertGreaterEqual(counts[pid], 3, pid)
@@ -209,8 +209,8 @@ class TestSeeding(_DbCase):
             db.commit()
             second = repo.seed_external_reviews(db)
             db.commit()
-            self.assertEqual(first, {"inserted": 8, "updated": 0, "skipped_missing_product": 69})
-            self.assertEqual(second, {"inserted": 0, "updated": 8, "skipped_missing_product": 69})
+            self.assertEqual(first, {"inserted": 8, "updated": 0, "skipped_missing_product": 138})
+            self.assertEqual(second, {"inserted": 0, "updated": 8, "skipped_missing_product": 138})
             self.assertEqual(db.query(ExternalReviewEntity).count(), 8)
 
     def test_seed_updates_changed_row_and_skips_unknown_product(self):
