@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.data.fallback_catalog import get_product_by_id as get_fallback_product
 from app.core.db import get_db, is_fallback_allowed
 from app.repositories import catalog_repo
+from app.services import price_snapshot
 from app.services.price_service import price_cache
 from app.services.scrape_worker import ScrapeOverloadError, ScrapeTimeoutError
 from app.security import check_price_rate_limit
@@ -56,9 +57,9 @@ def get_price_product_name(product_id: str, db: Optional[Session] = Depends(get_
 
 @router.get("/prices/{product_id}", dependencies=[Depends(check_price_rate_limit)])
 async def fetch_prices(product_id: str, product_name: str = Depends(get_price_product_name)):
-    """Fetch marketplace prices, sharing valid cached results for 300 seconds."""
+    """Prices from the PostgreSQL SWR snapshot first, then providers, then the 300-second scrape cache."""
     try:
-        return await price_cache.get(product_id, product_name)
+        return await price_snapshot.get_prices(product_id, product_name, lambda pid, name: price_cache.get(pid, name))
     except ScrapeOverloadError:
         raise HTTPException(status_code=503, detail="Marketplace price lookup busy") from None
     except ScrapeTimeoutError:

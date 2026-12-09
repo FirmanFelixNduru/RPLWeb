@@ -108,7 +108,7 @@ class TestPricePostgres(catalog_tests.PostgresCatalogTestCase):
             self.assertEqual(first.status_code, 200)
             self.assertEqual(first.json(), second.json())
             self.assertFalse(active)
-            self.assertEqual(len(sessions), 5)  # Two lookups, three snapshot sessions.
+            self.assertEqual(len(sessions), 7)  # Two SWR snapshot reads, two lookups, three snapshot sessions.
             rows = self.session.query(MarketplacePrice).filter_by(product_id="pgt-001").all()
             self.assertEqual(len(rows), 3)
             self.assertTrue(all(row.source == "fallback" and row.captured_at for row in rows))
@@ -180,8 +180,8 @@ class TestPricePostgres(catalog_tests.PostgresCatalogTestCase):
                     timeout_resp = client.get("/api/prices/pgt-001")
                     self.assertEqual(timeout_resp.status_code, 504)
                     self.assertEqual(timeout_resp.json(), {"detail": "Marketplace price lookup timed out"})
-                    # Only 1 session opened (the lookup session), 0 snapshot sessions
-                    self.assertEqual(len(sessions_opened), 1)
+                    # 2 sessions: the SWR snapshot read plus the lookup session; 0 snapshot writes
+                    self.assertEqual(len(sessions_opened), 2)
                     self.assertEqual(
                         self.session.query(MarketplacePrice).filter_by(product_id="pgt-001").count(),
                         0,

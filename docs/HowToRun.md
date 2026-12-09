@@ -260,3 +260,57 @@ Sebelum langkah itu dijalankan, endpoint mengembalikan 503 dan UI menampilkan
 "Ulasan dari platform belum bisa dimuat" (tidak ada data karangan). Menambah ulasan
 baru: tambahkan entri ke file seed (URL diverifikasi manual), jalankan `seed.py`.
 Rencana lanjutan (Tahap 2: YouTube Data API v3 dengan `YOUTUBE_API_KEY`) belum dikerjakan.
+
+### Harga real-time (SWR snapshot PostgreSQL)
+
+`GET /api/prices/{product_id}` kini membaca snapshot terbaru dari PostgreSQL lebih dulu
+(tahan Render spin-down), lalu:
+
+- **segar** (umur <= `PRICE_SNAPSHOT_TTL_HOURS`, default 168 jam): dikembalikan langsung;
+- **lama**: dikembalikan langsung dengan label "data lama, sedang diperbarui" sambil satu
+  refresh berjalan di latar belakang (jika ada provider; jika tidak, scraper lama dicoba);
+- **belum ada**: provider dicoba dulu, lalu scraper marketplace lama (`price_cache`).
+
+Snapshot berstatus `fallback` tidak pernah dianggap data live. Sumber snapshot: `scraped`,
+`serpapi`, `brand_jsonld`, `fallback` (migrasi `005_realtime_sources` memperluas CHECK).
+
+Provider (`backend/app/services/price_providers.py`):
+
+- **SerpAPI Google Shopping** (`gl=id`, `hl=id`, `currency=IDR`). Aktif hanya bila
+  `SERPAPI_API_KEY` diisi; tanpa key dilewati tanpa error. Anggaran `SERPAPI_MONTHLY_BUDGET`
+  (default 220 dari 250 gratis/bulan) dihitung dari snapshot bulan berjalan di DB dan
+  hitungan proses; hitungan DB hanya mencatat panggilan yang menghasilkan penawaran.
+  Aksesori, cicilan, varian berbeda, dan tautan non-https ditolak. Key tidak pernah dicatat di log.
+- **Brand JSON-LD**: harga resmi `samsung.com/id` dari `ItemList`/`Offer` IDR publik
+  (tanpa key, tanpa bypass anti-bot). Brand diambil dari kata pertama nama produk; hanya
+  nama yang persis sama yang dicocokkan (varian "(Samsung.com only)" dilewati).
+- Saat `APP_ENV=test`, provider tidak pernah melakukan HTTP.
+
+### Sinkronisasi ulasan real-time (GitHub Actions)
+
+Workflow `.github/workflows/realtime-sync.yml` berjalan tiap 12 jam (`0 */12 * * *`) dan
+lewat `workflow_dispatch`. Ia menjalankan `backend/scripts/sync_realtime_feeds.py`: 4 feed Atom
+YouTube (GadgetIn, Jagat Review, DKID, DroidLime) dan 3 RSS (GSMArena, Jagat Review, YangCanggih),
+mencocokkan judul (harus berisi kata ulasan seperti review/ulasan/hands-on dan tepat satu produk
+katalog) lalu menambah baris `external_reviews` baru. Baris yang sudah ada tidak pernah diubah
+(kurasi manual aman). Domain baru yang diizinkan: `jagatreview.com`, `yangcanggih.com`.
+
+Perlu diisi owner:
+
+| Di mana | Nama | Keterangan |
+| --- | --- | --- |
+| GitHub Secrets (repo) | `DATABASE_URL` | URL PostgreSQL produksi; tanpa ini workflow hanya mencetak notice dan selesai hijau |
+| Render env | `SERPAPI_API_KEY` | Opsional; tanpa ini harga hanya dari JSON-LD brand dan scraper lama |
+| Render env | `SERPAPI_MONTHLY_BUDGET`, `PRICE_SNAPSHOT_TTL_HOURS` | Opsional (default 220 dan 168) |
+
+Urutan produksi: deploy backend, jalankan `python -m alembic upgrade head` (migrasi 005) **sebelum**
+workflow pertama dan sebelum `python seed.py`.
+
+### Katalog modular
+
+Produk tambahan ada di `backend/app/data/catalog_batches/*.json` (format `{"products": [...]}`,
+skema `Product`) dan dimuat otomatis oleh `app/data/catalog_loader.py` (divalidasi ketat; ID ganda
+ditolak). Batch 1 dan 2 berisi 28 produk baru (total katalog 48). Untuk
+batch berikutnya: taruh file JSON baru di folder itu, tambahkan ulasan kurasinya ke
+`external_reviews_seed.json`, lalu jalankan `python seed.py` (idempoten). Katalog frontend statis
+(`frontend/src/data/products.js`) belum memuat produk batch; produk batch tampil lewat API.

@@ -258,7 +258,7 @@ class TestTrustedClientIPResolution(unittest.TestCase):
             self.assertEqual(resp_catalog.status_code, 200)
             data = resp_catalog.json()
             self.assertIn("products", data)
-            self.assertEqual(data.get("total"), 20)
+            self.assertEqual(data.get("total"), 48)
             self.assertEqual(len(data.get("products")), 20)
 
 
