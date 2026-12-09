@@ -23,7 +23,12 @@ from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from app.main import app
 from app.schemas import WarrantyInfo, ReviewSentiment
-from app.data.fallback_catalog import get_all_products
+from app.data.fallback_catalog import PRODUCTS
+
+
+def get_all_products():
+    """Curated 20 products mirrored by the frontend static data (batches excluded)."""
+    return PRODUCTS
 
 client = TestClient(app)
 

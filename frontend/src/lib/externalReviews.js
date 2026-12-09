@@ -11,6 +11,8 @@ export const ALLOWED_DOMAINS = [
   'tokopedia.com', 'www.tokopedia.com',
   'shopee.co.id',
   'kaskus.co.id', 'www.kaskus.co.id',
+  'jagatreview.com', 'www.jagatreview.com',
+  'yangcanggih.com', 'www.yangcanggih.com',
 ];
 
 export const PLATFORM_LABELS = {
@@ -21,6 +23,8 @@ export const PLATFORM_LABELS = {
   tokopedia: 'Tokopedia',
   shopee: 'Shopee',
   kaskus: 'Kaskus',
+  jagatreview: 'Jagat Review',
+  yangcanggih: 'YangCanggih',
 };
 
 export const SOURCE_TYPE_LABELS = {
