@@ -68,7 +68,10 @@ class TestBackendFailClosed(unittest.TestCase):
             # Test /health endpoint returns 200 with connected status
             res = self.client.get("/health")
             self.assertEqual(res.status_code, 200)
-            self.assertEqual(res.json(), {"status": "ok", "database": "connected"})
+            body = res.json()
+            self.assertEqual((body["status"], body["database"]), ("ok", "connected"))
+            self.assertEqual(set(body["price_providers"]), {"serpapi_configured", "brand_jsonld", "legacy_html_scraper", "snapshot_ttl_hours"})
+            self.assertIsInstance(body["price_providers"]["serpapi_configured"], bool)
 
     # ─────────────────────────────────────────────────────────────
     # Test B — Database URL missing in production

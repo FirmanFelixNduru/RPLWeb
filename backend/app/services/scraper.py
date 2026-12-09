@@ -383,6 +383,36 @@ async def get_live_prices(product_id: str, product_name: str) -> PriceResponse:
     return response
 
 
+_SEARCH_URLS = (
+    ("Tokopedia", "https://www.tokopedia.com/search?q={q}"),
+    ("Shopee", "https://shopee.co.id/search?keyword={q}"),
+    ("Lazada", "https://www.lazada.co.id/catalog/?q={q}"),
+)
+
+
+def reference_offers(product_id: str, product_name: str) -> list[MarketplacePrice]:
+    """Reference offers for a catalog product without a curated FALLBACK_PRICES entry.
+
+    One offer per marketplace at the catalog price, linked to that marketplace's own search page and
+    always labelled `source="fallback"` (never presented as a live price).
+    """
+    from urllib.parse import quote_plus
+    from app.data.fallback_catalog import get_product_by_id
+
+    product = get_product_by_id(product_id)
+    if product is None or product.price <= 0:
+        return []
+    query = quote_plus(product_name or product.name)
+    return [
+        MarketplacePrice(
+            marketplace=marketplace, price=product.price, url=template.format(q=query),
+            seller=f"Pencarian {marketplace}", available=True, source="fallback", captured_at=None,
+            target_configuration="Acuan harga katalog (MSRP), belum diverifikasi live",
+        )
+        for marketplace, template in _SEARCH_URLS
+    ]
+
+
 def build_price_response(
     product_id: str,
     product_name: str,
@@ -402,7 +432,7 @@ def build_price_response(
             scraped_marketplaces.add(result.marketplace)
 
     # Fall back to cached prices for any marketplace that failed
-    fallback = FALLBACK_PRICES.get(product_id, [])
+    fallback = FALLBACK_PRICES.get(product_id) or reference_offers(product_id, product_name)
     for fb in fallback:
         if fb.marketplace not in scraped_marketplaces:
             # Deterministic reference price from official/verified catalog

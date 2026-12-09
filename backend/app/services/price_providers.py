@@ -31,7 +31,12 @@ HTTP_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 USER_AGENT = "CompareBuy/1.0 (price research; contact via repository)"
 
 BRAND_LISTINGS = {
-    "samsung": ("https://www.samsung.com/id/smartphones/all-smartphones/",),
+    "samsung": (
+        "https://www.samsung.com/id/smartphones/all-smartphones/",
+        "https://www.samsung.com/id/tablets/all-tablets/",
+        "https://www.samsung.com/id/watches/all-watches/",
+        "https://www.samsung.com/id/audio-sound/all-audio-sound/",
+    ),
 }
 BRAND_HOSTS = {"samsung": ("samsung.com", "www.samsung.com")}
 BRAND_MARKETPLACE_LABEL = {"samsung": "Samsung Indonesia"}
@@ -138,6 +143,12 @@ def _normalise_name(name: str) -> str:
     return " ".join(_tokens(name))
 
 
+def _listing_key(name: str) -> str:
+    """Normalised listing name without the variant note in parentheses, e.g. "(Wi-Fi)" or "(Bluetooth, 40 mm)"."""
+    base = re.sub(r"\([^)]*\)", " ", name)
+    return re.sub(r"\b(watch|buds)\s+(\d)", r"\1\2", _normalise_name(base))
+
+
 def parse_brand_jsonld(html: str, brand: str) -> list[dict]:
     """Extract {name, price, url, available} from schema.org Product/Offer data (IDR only)."""
     allowed_hosts = BRAND_HOSTS.get(brand, ())
@@ -189,12 +200,14 @@ def parse_brand_jsonld(html: str, brand: str) -> list[dict]:
 
 def match_brand_offer(items: list[dict], brand: str, product_name: str, now_iso: str) -> Optional[MarketplacePrice]:
     """Cheapest available listing whose name equals the catalog name (brand prefix ignored)."""
-    wanted = _normalise_name(re.sub(rf"^{re.escape(brand)}\s+", "", product_name, flags=re.I))
+    wanted = _listing_key(re.sub(rf"^{re.escape(brand)}\s+", "", product_name, flags=re.I))
     if not wanted:
         return None
+    # Variants such as "(Wi-Fi)" or "(Bluetooth, 40 mm)" count; "(Samsung.com only)" listings and
+    # differently named models ("5G", "FE+", "Classic") do not. The cheapest matching listing wins.
     candidates = [
         i for i in items
-        if "(" not in i["name"] and _normalise_name(i["name"]) == wanted and i["available"]
+        if "only" not in i["name"].lower() and _listing_key(i["name"]) == wanted and i["available"]
     ]
     if not candidates:
         return None
@@ -233,12 +246,13 @@ async def fetch_brand_offers(
         )
         try:
             for url in BRAND_LISTINGS[key]:
-                response = await http.get(url)
+                try:
+                    response = await http.get(url)
+                except Exception as exc:  # one failing listing must not hide the others
+                    logger.warning("Brand JSON-LD request failed: %s", type(exc).__name__)
+                    continue
                 if response.status_code == 200:
                     items.extend(parse_brand_jsonld(response.text, key))
-        except Exception as exc:
-            logger.warning("Brand JSON-LD request failed: %s", type(exc).__name__)
-            return []
         finally:
             if owns_client:
                 await http.aclose()

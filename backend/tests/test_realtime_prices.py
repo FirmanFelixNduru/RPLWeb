@@ -178,7 +178,7 @@ class TestBrandJsonLd(unittest.IsolatedAsyncioTestCase):
         first = await pp.fetch_brand_offers("Samsung", "Samsung Galaxy S25 Ultra", client=client)
         second = await pp.fetch_brand_offers("samsung", "Samsung Galaxy S25 Ultra", client=client)
         self.assertEqual((len(first), len(second)), (1, 1))
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), len(pp.BRAND_LISTINGS["samsung"]))  # each listing once, then cached
         self.assertTrue(calls[0].startswith("https://www.samsung.com/id/"))
 
     async def test_unsupported_brand_and_failures_are_empty(self):
@@ -211,7 +211,7 @@ class _SnapshotCase(unittest.IsolatedAsyncioTestCase):
             db.commit()
         self.patches = [
             patch.object(price_repo, "SessionLocal", self.Session),
-            patch.dict(os.environ, {"APP_ENV": "development", "SERPAPI_API_KEY": "", "PRICE_SNAPSHOT_TTL_HOURS": "", "SERPAPI_MONTHLY_BUDGET": ""}),
+            patch.dict(os.environ, {"APP_ENV": "development", "SERPAPI_API_KEY": "", "PRICE_SNAPSHOT_TTL_HOURS": "", "SERPAPI_MONTHLY_BUDGET": "", "ENABLE_LEGACY_HTML_SCRAPER": "true"}),
             # Tests must never reach the network; individual tests override these.
             patch.object(pp, "fetch_brand_offers", AsyncMock(return_value=[])),
             patch.object(pp, "fetch_serpapi_offers", AsyncMock(return_value=[])),
@@ -374,6 +374,107 @@ class TestProvidersDisabledInTestEnv(unittest.TestCase):
             self.assertFalse(snap.providers_available("Apple iPhone 15"))
         with patch.dict(os.environ, {"APP_ENV": "development", "SERPAPI_API_KEY": "k"}):
             self.assertTrue(snap.providers_available("Apple iPhone 15"))
+
+
+
+
+class TestLegacyScraperOff(_SnapshotCase):
+    """#83: without ENABLE_LEGACY_HTML_SCRAPER the slow HTML scrape is skipped and the reference offers are instant."""
+
+    def setUp(self):
+        super().setUp()
+        self.env = patch.dict(os.environ, {"ENABLE_LEGACY_HTML_SCRAPER": "false"})
+        self.env.start()
+        self.legacy = AsyncMock(side_effect=AssertionError("legacy scraper must not run"))
+
+    def tearDown(self):
+        self.env.stop()
+        super().tearDown()
+
+    def test_flag_defaults(self):
+        with patch.dict(os.environ, {"ENABLE_LEGACY_HTML_SCRAPER": "", "APP_ENV": "production"}):
+            self.assertFalse(snap.legacy_scraper_enabled())
+        with patch.dict(os.environ, {"ENABLE_LEGACY_HTML_SCRAPER": "", "APP_ENV": "test"}):
+            self.assertTrue(snap.legacy_scraper_enabled())
+        with patch.dict(os.environ, {"ENABLE_LEGACY_HTML_SCRAPER": "TRUE", "APP_ENV": "production"}):
+            self.assertTrue(snap.legacy_scraper_enabled())
+
+    async def test_new_catalog_product_gets_labelled_reference_offers_not_empty(self):
+        result = await snap.get_prices("lp-007", "Some Laptop", self.legacy)
+        self.legacy.assert_not_called()
+        self.assertEqual({p.marketplace for p in result.prices}, {"Tokopedia", "Shopee", "Lazada"})
+        self.assertTrue(all(p.source == MarketplacePriceSource.FALLBACK and p.captured_at is None for p in result.prices))
+        self.assertTrue(all(scraper_valid(str(p.url)) for p in result.prices))
+        self.assertIn("fallback", result.last_updated.lower())
+
+    async def test_unknown_product_stays_empty(self):
+        result = await snap.get_prices("zz-999", "Nope", self.legacy)
+        self.assertEqual(result.prices, [])
+
+    async def test_stale_snapshot_without_provider_is_served_without_scraping(self):
+        self.add_row(hours_ago=24 * 9)
+        result = await snap.get_prices("sm-008", "Galaxy Tak Dikenal Xyz", self.legacy)
+        self.legacy.assert_not_called()
+        self.assertEqual(result.prices[0].price, 22000000)
+
+    async def test_prewarm_is_idempotent_and_survives_failures(self):
+        offer = MarketplacePrice(
+            marketplace="Samsung Indonesia", price=22999000, url="https://www.samsung.com/id/smartphones/galaxy-s25-ultra/",
+            seller="Samsung Indonesia (resmi)", source=MarketplacePriceSource.BRAND_JSONLD,
+            captured_at=datetime.now(timezone.utc).isoformat(),
+        )
+        with patch.object(pp, "fetch_brand_offers", AsyncMock(return_value=[offer])):
+            first = await snap.prewarm([("sm-008", "Samsung Galaxy S25 Ultra")])
+            second = await snap.prewarm([("sm-008", "Samsung Galaxy S25 Ultra")])
+            forced = await snap.prewarm([("sm-008", "Samsung Galaxy S25 Ultra")], force=True)
+        self.assertEqual((first["refreshed"], second["fresh"], forced["refreshed"]), (1, 1, 1))
+        with patch.object(pp, "fetch_brand_offers", AsyncMock(side_effect=RuntimeError("boom"))):
+            failed = await snap.prewarm([("sm-008", "Samsung Galaxy S25 Ultra")], force=True)
+        self.assertEqual(failed["failed"], 1)
+        none = await snap.prewarm([("sm-008", "Galaxy Tak Dikenal Xyz")], force=True)
+        self.assertEqual(none["no_offers"], 1)
+
+
+def scraper_valid(url):
+    from app.services import scraper
+    return scraper.is_valid_marketplace_url(url)
+
+
+class TestBrandListingsExtended(unittest.TestCase):
+    ITEMS = [
+        {"name": "Galaxy Tab S10 FE (Wi-Fi)", "price": 9999000, "url": "https://www.samsung.com/id/a", "available": True},
+        {"name": "Galaxy Tab S10 FE 5G", "price": 11499000, "url": "https://www.samsung.com/id/b", "available": True},
+        {"name": "Galaxy Tab S10 FE+ (Wi-Fi)", "price": 14499000, "url": "https://www.samsung.com/id/c", "available": True},
+        {"name": "Galaxy Watch8 (Bluetooth, 44 mm)", "price": 5999000, "url": "https://www.samsung.com/id/d", "available": True},
+        {"name": "Galaxy Watch8 (Bluetooth, 40 mm)", "price": 5499000, "url": "https://www.samsung.com/id/e", "available": True},
+        {"name": "Galaxy Watch8 Classic (Bluetooth, 46 mm)", "price": 6999000, "url": "https://www.samsung.com/id/f", "available": True},
+        {"name": "Galaxy Z Fold8 (Samsung.com only)", "price": 28499000, "url": "https://www.samsung.com/id/g", "available": True},
+        {"name": "Galaxy Z Fold8", "price": 32499000, "url": "https://www.samsung.com/id/h", "available": True},
+    ]
+
+    def price(self, name):
+        offer = pp.match_brand_offer(self.ITEMS, "samsung", name, "2026-12-09T00:00:00+00:00")
+        return offer.price if offer else None
+
+    def test_variant_listings_match_without_crossing_models(self):
+        self.assertEqual(self.price("Samsung Galaxy Tab S10 FE"), 9999000)  # not the 5G or FE+ model
+        self.assertEqual(self.price("Samsung Galaxy Watch 8"), 5499000)  # cheapest size, not Classic
+        self.assertEqual(self.price("Samsung Galaxy Z Fold8"), 32499000)  # "(Samsung.com only)" is skipped
+        self.assertIsNone(self.price("Samsung Galaxy Tab S9 FE"))
+
+    def test_catalog_listings_cover_phones_tablets_watches_and_audio(self):
+        joined = " ".join(pp.BRAND_LISTINGS["samsung"])
+        for part in ("smartphones", "tablets", "watches", "audio-sound"):
+            self.assertIn(part, joined)
+
+
+class TestPrewarmScript(unittest.TestCase):
+    def test_exits_zero_without_database(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+        import sync_realtime_prices
+        from app.core import db as core_db
+        with patch.object(core_db, "SessionLocal", None):
+            self.assertEqual(sync_realtime_prices.main([]), 0)
 
 
 if __name__ == "__main__":
