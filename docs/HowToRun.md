@@ -310,7 +310,7 @@ workflow pertama dan sebelum `python seed.py`.
 
 Produk tambahan ada di `backend/app/data/catalog_batches/*.json` (format `{"products": [...]}`,
 skema `Product`) dan dimuat otomatis oleh `app/data/catalog_loader.py` (divalidasi ketat; ID ganda
-ditolak). Batch 1 berisi 5 produk 2025 (`sm-008`, `lp-007`, `tb-007`, `tw-005`, `sw-005`). Untuk
+ditolak). Batch 1 dan 2 berisi 28 produk baru (total katalog 48). Untuk
 batch berikutnya: taruh file JSON baru di folder itu, tambahkan ulasan kurasinya ke
 `external_reviews_seed.json`, lalu jalankan `python seed.py` (idempoten). Katalog frontend statis
 (`frontend/src/data/products.js`) belum memuat produk batch; produk batch tampil lewat API.
