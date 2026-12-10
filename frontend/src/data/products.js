@@ -88,7 +88,7 @@ export const PRODUCTS = [
     brand: "Apple",
     category: "smartphone",
     price: 24999000,
-    image: "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=600&auto=format&fit=crop&q=80",
+    image: "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-max-2.jpg",
     description: "iPhone tercanggih dengan rangka titanium kelas dirgantara, chip A17 Pro 3nm, dan kamera telefoto 5x.",
     specs: {
       display: "6.7\" Super Retina XDR OLED, 2796x1290",
@@ -1145,7 +1145,7 @@ export const PRODUCTS = [
     brand: "Samsung",
     category: "tws",
     price: 3299000,
-    image: "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=600&auto=format&fit=crop&q=80",
+    image: "https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=600&auto=format&fit=crop&q=80",
     description: "Evolusi TWS Samsung dengan desain blade aerodinamis, lampu Blade Lights futuristik, speaker 2-arah terpisah, dan penerjemah Galaxy AI.",
     specs: {
       display: "N/A",
@@ -1216,7 +1216,7 @@ export const PRODUCTS = [
     brand: "QCY",
     category: "tws",
     price: 349000,
-    image: "https://images.unsplash.com/photo-1572536147248-ac59a8abfa4b?w=600&auto=format&fit=crop&q=80",
+    image: "https://images.unsplash.com/photo-1778577528558-b9b5497a5c6c?w=600&auto=format&fit=crop&q=80",
     description: "Juara peredam bising harga merakyat dengan teknologi Hybrid ANC -40dB, 6 mikrofon ENC, dan baterai awet 30 jam di bawah 400 ribu rupiah.",
     specs: {
       display: "N/A",

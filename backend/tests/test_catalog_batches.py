@@ -41,6 +41,13 @@ class TestCatalogLoader(unittest.TestCase):
         self.assertEqual({p.id: p.release_year for p in PRODUCTS if p.id in BATCH_1_IDS}, {i: 2025 for i in BATCH_1_IDS})
         self.assertEqual(len({p.category.value for p in PRODUCTS if p.id in BATCH_1_IDS}), 5)
 
+    def test_every_product_has_a_real_https_photo(self):
+        for p in PRODUCTS:
+            url = p.image or p.image_url or ""
+            self.assertTrue(url.startswith("https://"), p.id)
+            self.assertNotIn(".svg", url.lower(), p.id)
+            self.assertNotIn("placeholder", url.lower(), p.id)
+
     def test_loader_accepts_dict_and_list_files_in_name_order(self):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "b.json").write_text(json.dumps([_batch_item("zz-002")]), encoding="utf-8")
