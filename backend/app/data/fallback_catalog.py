@@ -84,7 +84,7 @@ PRODUCTS: list[Product] = [
         brand="Apple",
         category=ProductCategory.SMARTPHONE,
         price=24999000,
-        image="https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=600&auto=format&fit=crop&q=80",
+        image="https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-max-2.jpg",
         description="iPhone termahal dengan chip A17 Pro, kamera periscope 5x, dan body titanium premium.",
         specs=ProductSpecs(
             display="6.7\" Super Retina XDR OLED, 2796x1290",
@@ -883,7 +883,7 @@ PRODUCTS: list[Product] = [
         brand="Samsung",
         category=ProductCategory.TWS,
         price=3299000,
-        image="https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=600&auto=format&fit=crop&q=80",
+        image="https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=600&auto=format&fit=crop&q=80",
         description="TWS Samsung terbaru dengan desain blade, ANC canggih, dan Galaxy AI features.",
         specs=ProductSpecs(
             display="N/A",
@@ -1220,7 +1220,7 @@ PRODUCTS: list[Product] = [
         brand="QCY",
         category=ProductCategory.TWS,
         price=349000,
-        image="https://images.unsplash.com/photo-1572536147248-ac59a8abfa4b?w=600&auto=format&fit=crop&q=80",
+        image="https://images.unsplash.com/photo-1778577528558-b9b5497a5c6c?w=600&auto=format&fit=crop&q=80",
         description="TWS budget dengan ANC aktif, driver 10mm, dan baterai 30 jam — dibawah 400 ribu.",
         specs=ProductSpecs(
             display="N/A",
