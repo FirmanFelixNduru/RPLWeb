@@ -39,6 +39,52 @@ const PRICE_STATUS_MAP = {
   'tw-004': 'Harga Acuan Katalog (Belum Terverifikasi)',
 };
 
+// Sumber yang dianggap penawaran live; hanya "fallback" yang merupakan data acuan.
+const SOURCE_BADGES = {
+  brand_jsonld: 'Resmi Brand',
+  serpapi: 'Live Marketplace',
+  scraped: 'Terverifikasi Live',
+  live: 'Terverifikasi Live',
+};
+const isLiveOffer = (offer) => Boolean(SOURCE_BADGES[offer?.source]);
+
+// Pertahanan di sisi klien (backend sudah menormalkan): satu baris per marketplace.
+const MARKETPLACE_ALIASES = {
+  shopee: 'Shopee', shopeeindonesia: 'Shopee', shopeemall: 'Shopee',
+  tokopedia: 'Tokopedia', tokopediaindonesia: 'Tokopedia',
+  lazada: 'Lazada', lazadaindonesia: 'Lazada', lazmall: 'Lazada',
+  blibli: 'Blibli', bukalapak: 'Bukalapak', eraspace: 'Eraspace', erafone: 'Eraspace',
+  ibox: 'iBox', digimap: 'Digimap', bhinneka: 'Bhinneka',
+  samsung: 'Samsung Indonesia', samsungindonesia: 'Samsung Indonesia',
+  mi: 'Xiaomi Indonesia', xiaomiindonesia: 'Xiaomi Indonesia',
+};
+
+function canonicalMarketplace(name) {
+  const base = String(name || '').split(' - ')[0].trim()
+    .replace(/^(https?:\/\/)?(www\.)?/i, '')
+    .replace(/(\.co\.id|\.com\.id|\.com|\.id|\.net)$/i, '');
+  return MARKETPLACE_ALIASES[base.toLowerCase().replace(/[^a-z0-9]/g, '')] || base || String(name || '');
+}
+
+// Penawaran provider (SerpAPI / brand) tidak pernah dicampur dengan fallback; duplikat diambil yang termurah.
+function normalizeOffers(offers) {
+  const providerOnly = offers.some((offer) => ['serpapi', 'brand_jsonld', 'live'].includes(offer.source));
+  const best = new Map();
+  for (const offer of offers) {
+    if (providerOnly && !isLiveOffer(offer)) continue;
+    const marketplace = canonicalMarketplace(offer.marketplace);
+    const key = marketplace.toLowerCase();
+    const current = best.get(key);
+    const better = !current
+      || (isLiveOffer(offer) && !isLiveOffer(current))
+      || (isLiveOffer(offer) === isLiveOffer(current) && offer.price < current.price);
+    // Nama penjual yang hanya ejaan lain dari marketplace ikut dinormalkan.
+    const seller = canonicalMarketplace(offer.seller).toLowerCase() === key ? marketplace : offer.seller;
+    if (better) best.set(key, { ...offer, marketplace, seller });
+  }
+  return [...best.values()].sort((a, b) => a.price - b.price);
+}
+
 export default function TabValue({ product }) {
   const productId = product?.id;
   const [pricingData, setPricingData] = useState(null);
@@ -115,10 +161,10 @@ export default function TabValue({ product }) {
   const priceLabel = PRICE_STATUS_MAP[product.id] || 'Harga Acuan Katalog (Belum Terverifikasi)';
 
   // MSRP vs Best Marketplace Deal
-  const prices = pricingData?.prices || [];
-  
-  // Pisahkan penawaran terverifikasi live (scraped) dari data acuan simulasi/fallback
-  const verifiedOffers = prices.filter((offer) => offer.source === 'scraped');
+  const prices = normalizeOffers(pricingData?.prices || []);
+
+  // Pisahkan penawaran live (scraped, SerpAPI, situs brand) dari data acuan simulasi/fallback
+  const verifiedOffers = prices.filter(isLiveOffer);
   const hasVerifiedOffers = verifiedOffers.length > 0;
   
   const verifiedLowestPrice = hasVerifiedOffers
@@ -134,9 +180,11 @@ export default function TabValue({ product }) {
     ? 'Belum ada penawaran'
     : prices.every((offer) => offer.source === 'scraped')
       ? 'Hasil scraping live'
-      : prices.every((offer) => offer.source === 'fallback')
-        ? 'Data acuan fallback (Belum diverifikasi live)'
-        : 'Scraping dan fallback';
+      : prices.every(isLiveOffer)
+        ? 'Penawaran live terverifikasi'
+        : prices.every((offer) => offer.source === 'fallback')
+          ? 'Data acuan fallback (Belum diverifikasi live)'
+          : 'Scraping dan fallback';
 
   return (
     <div className="space-y-6">
@@ -255,8 +303,8 @@ export default function TabValue({ product }) {
         ) : (
           <div className="space-y-2.5">
             {prices.map((item, idx) => {
-              const isVerifiedScraped = item.source === 'scraped';
-              const isLowest = isVerifiedScraped && item.price === verifiedLowestPrice;
+              const isLive = isLiveOffer(item);
+              const isLowest = isLive && item.price === verifiedLowestPrice;
 
               // Marketplace brand colors
               let badgeColor = 'bg-emerald-500 text-white';
@@ -282,16 +330,16 @@ export default function TabValue({ product }) {
                       {item.marketplace}
                     </span>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           {item.seller}
                         </span>
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
-                          isVerifiedScraped
+                          isLive
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
                             : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
                         }`}>
-                          {isVerifiedScraped ? 'Terverifikasi Live' : 'Data Acuan Fallback'}
+                          {SOURCE_BADGES[item.source] || 'Data Acuan Fallback'}
                         </span>
                         {isLowest && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
@@ -302,7 +350,7 @@ export default function TabValue({ product }) {
 
                       <div className="flex flex-col gap-1 mt-0.5">
                         <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {isVerifiedScraped
+                          {isLive
                             ? (item.available ? 'Harga terdeteksi; periksa stok di toko' : 'Tidak tersedia')
                             : 'Estimasi acuan statis (Belum diverifikasi live ke toko)'}
                         </span>
@@ -311,9 +359,11 @@ export default function TabValue({ product }) {
                             <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600 font-medium">
                               {item.target_configuration}
                             </span>
-                            <span className="italic text-slate-500 dark:text-slate-400">
-                              (Bukan pencocokan live ke listing toko)
-                            </span>
+                            {!isLive && (
+                              <span className="italic text-slate-500 dark:text-slate-400">
+                                (Bukan pencocokan live ke listing toko)
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>

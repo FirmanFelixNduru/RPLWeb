@@ -420,21 +420,23 @@ def build_price_response(
     *,
     now_label: Optional[str] = None,
 ) -> PriceResponse:
-    """Assemble sorted `PriceResponse`, merging deterministic fallback offers for missing marketplaces."""
+    """Assemble a sorted `PriceResponse` with at most one offer per canonical marketplace.
+
+    Provider offers (SerpAPI, brand JSON-LD) are never mixed with fallback rows. The opt-in HTML scraper
+    keeps filling the marketplaces it missed with labelled fallback offers.
+    """
+    from app.services.offer_rules import clean_live_offers, marketplace_key
+
     now = now_label if now_label is not None else datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S WIB")
+    prices = clean_live_offers(product_id, [r for r in scraped_offers if isinstance(r, MarketplacePrice)])
+    has_live = bool(prices)
 
-    prices: list[MarketplacePrice] = []
-    scraped_marketplaces = set()
-
-    for result in scraped_offers:
-        if isinstance(result, MarketplacePrice):
-            prices.append(result)
-            scraped_marketplaces.add(result.marketplace)
-
-    # Fall back to cached prices for any marketplace that failed
-    fallback = FALLBACK_PRICES.get(product_id) or reference_offers(product_id, product_name)
-    for fb in fallback:
-        if fb.marketplace not in scraped_marketplaces:
+    if not any(p.source.value in ("serpapi", "brand_jsonld") for p in prices):
+        covered = {marketplace_key(p.marketplace) for p in prices}
+        fallback = FALLBACK_PRICES.get(product_id) or reference_offers(product_id, product_name)
+        for fb in fallback:
+            if marketplace_key(fb.marketplace) in covered:
+                continue
             # Deterministic reference price from official/verified catalog
             prices.append(MarketplacePrice(
                 marketplace=fb.marketplace,
@@ -451,7 +453,7 @@ def build_price_response(
     prices.sort(key=lambda p: p.price)
 
     # Transparent last_updated label
-    last_updated_label = now if len(scraped_marketplaces) > 0 else "Data acuan fallback (Belum diverifikasi live)"
+    last_updated_label = now if has_live else "Data acuan fallback (Belum diverifikasi live)"
 
     return PriceResponse(
         product_id=product_id,

@@ -12,19 +12,22 @@ Snapshots written by the legacy fallback (`source='fallback'`) never count as li
 import asyncio
 import logging
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Optional
 
 from app.core.db import get_app_env
 from app.repositories import price_repo
 from app.schemas import MarketplacePrice, MarketplacePriceSource, PriceResponse
-from app.services import price_providers, scraper
+from app.services import offer_rules, price_providers, scraper
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TTL_HOURS = 168
 _serpapi_calls_in_process = 0
 _refreshing: set[str] = set()
+_EMPTY_RETRY_SECONDS = 6 * 3600
+_empty_until: dict[str, float] = {}
 _background_tasks: set[asyncio.Task] = set()
 
 
@@ -80,7 +83,9 @@ def _label(captured: datetime, stale: bool) -> str:
     return f"{text} (data lama, sedang diperbarui)" if stale else text
 
 
-def _to_response(product_id: str, product_name: str, rows: list[dict], ttl_hours: float) -> tuple[PriceResponse, bool]:
+def _to_response(
+    product_id: str, product_name: str, rows: list[dict], ttl_hours: float
+) -> Optional[tuple[PriceResponse, bool]]:
     offers = [
         MarketplacePrice(
             marketplace=r["marketplace"], price=r["price"], url=r["url"], seller=r["seller"],
@@ -89,7 +94,11 @@ def _to_response(product_id: str, product_name: str, rows: list[dict], ttl_hours
         )
         for r in rows
     ]
-    newest = max(r["captured_at"] for r in rows)
+    # Old rows are filtered and deduplicated on read, so nothing has to be deleted from the database.
+    offers = offer_rules.clean_live_offers(product_id, offers, guard_scraped=True)
+    if not offers:
+        return None
+    newest = max(datetime.fromisoformat(o.captured_at) for o in offers)
     stale = datetime.now(timezone.utc) - newest > timedelta(hours=ttl_hours)
     return scraper.build_price_response(product_id, product_name, offers, now_label=_label(newest, stale)), stale
 
@@ -124,7 +133,10 @@ async def refresh(product_id: str, product_name: str) -> Optional[PriceResponse]
     offers += await price_providers.fetch_brand_offers(_brand_of(product_name), product_name)
     if await serpapi_budget_left():
         _serpapi_calls_in_process += 1
-        offers += await price_providers.fetch_serpapi_offers(product_name)
+        offers += await price_providers.fetch_serpapi_offers(
+            product_name, product=offer_rules.catalog_product(product_id)
+        )
+    offers = offer_rules.clean_live_offers(product_id, offers)  # deduplicate before writing too
     if not offers:
         return None
     await scraper._run_blocking(_persist, product_id, offers)
@@ -195,10 +207,13 @@ async def get_prices(
         except Exception:
             return response  # serve the stale snapshot rather than failing
 
-    if providers_available(product_name):
+    # A product whose providers just returned nothing usable is not queried again for a while: it protects
+    # the SerpAPI budget when every listing is filtered out.
+    if providers_available(product_name) and _empty_until.get(product_id, 0) <= time.monotonic():
         refreshed = await refresh(product_id, product_name)
         if refreshed is not None:
             return refreshed
+        _empty_until[product_id] = time.monotonic() + _EMPTY_RETRY_SECONDS
     return await legacy(product_id, product_name)
 
 
