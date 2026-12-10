@@ -15,6 +15,7 @@ from app.schemas import (
 from app.data.fallback_catalog import get_product_by_id as get_fallback_product
 from app.core.db import get_db, is_fallback_allowed
 from app.repositories import catalog_repo
+from app.services import comparison_engine
 
 logger = logging.getLogger(__name__)
 
@@ -373,7 +374,17 @@ def compare_products(req: CompareRequest, db: Optional[Session] = Depends(get_db
                 shared_wins=len(tied_sectors[p.id])
             ))
 
+    spec_sections = comparison_engine.build_spec_sections(products, current_category)
+    sector_comparison = comparison_engine.build_sector_comparison(products, current_category, applicable_dimensions)
+    key_differences = (
+        comparison_engine.build_key_differences(products, spec_sections, sector_comparison)
+        if is_same_category else []
+    )
+
     return CompareResponse(
+        spec_sections=spec_sections,
+        key_differences=key_differences,
+        sector_comparison=sector_comparison,
         products=products,
         highlights=highlights,
         is_same_category=is_same_category,

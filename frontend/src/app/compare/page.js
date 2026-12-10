@@ -287,6 +287,9 @@ export default function ComparePage() {
           isSameCategory={comparisonData?.is_same_category}
           winSummary={comparisonData?.win_summary}
           tiedSectorsSummary={comparisonData?.tied_sectors_summary}
+          specSections={comparisonData?.spec_sections}
+          keyDifferences={comparisonData?.key_differences}
+          sectorComparison={comparisonData?.sector_comparison}
         />
       )}
 
