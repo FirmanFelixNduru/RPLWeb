@@ -20,6 +20,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.schemas import MarketplacePrice, MarketplacePriceSource
+from app.services import offer_rules
 from app.services.scraper import parse_marketplace_price
 
 logger = logging.getLogger(__name__)
@@ -78,8 +79,12 @@ def title_matches_product(product_name: str, title: str) -> bool:
 
 
 # ── SerpAPI Google Shopping ────────────────────────────────────────────────
-def parse_serpapi_results(payload: object, product_name: str, now_iso: str) -> list[MarketplacePrice]:
-    """Turn a SerpAPI `shopping_results` payload into the cheapest valid offer per merchant."""
+def parse_serpapi_results(payload: object, product_name: str, now_iso: str, product=None) -> list[MarketplacePrice]:
+    """Turn a SerpAPI `shopping_results` payload into the cheapest valid offer per canonical marketplace.
+
+    With the catalog `product`, listings for another configuration or outside the price band are rejected.
+    """
+    category = product.category.value if product is not None else ""
     if not isinstance(payload, dict):
         return []
     best: dict[str, MarketplacePrice] = {}
@@ -96,30 +101,44 @@ def parse_serpapi_results(payload: object, product_name: str, now_iso: str) -> l
         price = parse_marketplace_price(raw_price, listing_title=title, expected_product_name=product_name)
         if price is None:
             continue
+        if offer_rules.has_negative_term(title, product_name, category):
+            continue
+        if product is not None and (
+            offer_rules.configuration_conflicts(title, product) or not offer_rules.price_in_band(price, product.price)
+        ):
+            continue
         link = item.get("link") or item.get("product_link") or ""
         if not isinstance(link, str) or not link.startswith("https://") or len(link) > 2000:
             continue
+        if offer_rules.is_foreign_merchant(merchant, link):
+            continue
+        name = offer_rules.canonical_marketplace(merchant)
         try:
             offer = MarketplacePrice(
-                marketplace=merchant, price=price, url=link, seller=merchant, available=True,
+                marketplace=name, price=price, url=link, seller=merchant, available=True,
                 source=MarketplacePriceSource.SERPAPI, captured_at=now_iso,
                 target_configuration="Hasil Google Shopping Indonesia",
             )
         except ValidationError:
             continue
-        current = best.get(merchant.lower())
-        if current is None or offer.price < current.price:
-            best[merchant.lower()] = offer
+        key = offer_rules.marketplace_key(name)
+        if key not in best or offer.price < best[key].price:
+            best[key] = offer
     return sorted(best.values(), key=lambda o: o.price)[:MAX_OFFERS_PER_PRODUCT]
 
 
 async def fetch_serpapi_offers(
-    product_name: str, *, client: Optional[httpx.AsyncClient] = None
+    product_name: str, *, client: Optional[httpx.AsyncClient] = None, product=None
 ) -> list[MarketplacePrice]:
     key = get_serpapi_key()
     if key is None:
         return []
-    params = {"engine": "google_shopping", "q": product_name, "gl": "id", "hl": "id",
+    query = product_name
+    if product is not None and product.category.value == "smartphone":
+        storage = offer_rules.base_storage_gb(product)
+        if storage:  # the base capacity sharpens Google Shopping without narrowing it too much
+            query = f"{product_name} {storage // 1024}TB" if storage >= 1024 else f"{product_name} {storage}GB"
+    params = {"engine": "google_shopping", "q": query, "gl": "id", "hl": "id",
               "currency": "IDR", "api_key": key}
     now_iso = datetime.now(timezone.utc).isoformat()
     owns_client = client is None
@@ -129,7 +148,7 @@ async def fetch_serpapi_offers(
         if response.status_code != 200:
             logger.warning("SerpAPI returned HTTP %s", response.status_code)
             return []
-        return parse_serpapi_results(response.json(), product_name, now_iso)
+        return parse_serpapi_results(response.json(), product_name, now_iso, product)
     except Exception as exc:  # never log the exception text: it can contain the request URL with the key
         logger.warning("SerpAPI request failed: %s", type(exc).__name__)
         return []

@@ -220,6 +220,7 @@ class _SnapshotCase(unittest.IsolatedAsyncioTestCase):
             p.start()
         snap._serpapi_calls_in_process = 0
         snap._refreshing.clear()
+        snap._empty_until.clear()
         pp._brand_listing_cache.clear()
 
     async def asyncTearDown(self):
