@@ -295,7 +295,7 @@ export async function compareProducts(productIds) {
 
     const DESCRIPTIVE_FIELDS = new Set([
       'processor', 'os', 'ports', 'connectivity', 'sensors',
-      'build_material', 'special_features',
+      'build_material', 'special_features', 'gpu',
     ]);
 
     const specFields = [

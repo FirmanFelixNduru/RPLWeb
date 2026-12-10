@@ -248,6 +248,60 @@ class SectorWinSummary(BaseModel):
     shared_wins: int = 0
 
 
+CompareMode = Literal["higher_better", "lower_better", "identity", "boolean", "info"]
+RowCompareStatus = Literal["winner", "tie", "same", "info"]
+
+
+class AtomicSpecCell(BaseModel):
+    display_value: str
+    sub_label: Optional[str] = None
+    delta_text: Optional[str] = None  # only on winner cells
+    is_winner: bool = False
+    is_equivalent: bool = False  # row status is "tie" or "same"
+
+
+class AtomicSpecRow(BaseModel):
+    key: str
+    label: str
+    compare_mode: CompareMode
+    status: RowCompareStatus
+    winner_ids: list[str] = Field(default_factory=list)
+    is_different: bool = True
+    cells: dict[str, AtomicSpecCell]
+
+
+class SpecSection(BaseModel):
+    id: str
+    title: str
+    icon: str
+    diff_count: int = 0
+    rows: list[AtomicSpecRow] = Field(default_factory=list)
+
+
+class AdvantagePoint(BaseModel):
+    section_id: str
+    spec_key: str
+    headline: str
+    delta_badge: Optional[str] = None
+    priority_score: float = 0.0
+
+
+class ProductAdvantages(BaseModel):
+    product_id: str
+    product_name: str
+    advantages: list[AdvantagePoint] = Field(default_factory=list)
+
+
+class SectorScoreRow(BaseModel):
+    dimension: str
+    label: str
+    applicable: bool = True
+    scores: dict[str, Optional[int]]
+    winner_ids: list[str] = Field(default_factory=list)
+    is_tie: bool = False
+    delta: int = 0
+
+
 class CompareResponse(BaseModel):
     products: list[Product]
     highlights: list[SpecHighlight]
@@ -255,6 +309,10 @@ class CompareResponse(BaseModel):
     category: Optional[str] = None
     win_summary: list[SectorWinSummary] = Field(default_factory=list)
     tied_sectors_summary: list[str] = Field(default_factory=list)
+    # Additive fields (older clients ignore them)
+    spec_sections: list[SpecSection] = Field(default_factory=list)
+    key_differences: list[ProductAdvantages] = Field(default_factory=list)
+    sector_comparison: list[SectorScoreRow] = Field(default_factory=list)
 
 
 # ──────────────────────────────────────────────

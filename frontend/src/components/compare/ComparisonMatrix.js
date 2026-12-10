@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { X, Trophy, Scale, Eye, Cpu, Camera, Battery, Monitor, Layers, DollarSign, Volume2, Smartphone } from 'lucide-react';
 import PriceTag from '@/components/ui/PriceTag';
 import { useCompare } from '@/context/CompareContext';
+import KeyDifferencesPanel from '@/components/compare/KeyDifferencesPanel';
+import SectorScoreBars from '@/components/compare/SectorScoreBars';
+import AtomicSpecRows from '@/components/compare/AtomicSpecRows';
 
 const PLACEHOLDER_IMAGE = '/default-placeholder.svg';
 
@@ -88,8 +91,13 @@ export default function ComparisonMatrix({
   isSameCategory: propIsSameCategory = null,
   tiedSectorsSummary: propTiedSectorsSummary = null,
   readOnly = false,
+  specSections = [],
+  keyDifferences = [],
+  sectorComparison = [],
 }) {
   const { removeFromCompare, openProductModal } = useCompare();
+  const [differencesOnly, setDifferencesOnly] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState({});
 
   if (!products || products.length === 0) {
     return (
@@ -344,6 +352,11 @@ export default function ComparisonMatrix({
     });
   });
 
+  // Tanpa `spec_sections` (backend lama atau fallback offline) tampilan matriks lama tetap dipakai.
+  const hasAtomic = Boolean(specSections && specSections.length > 0);
+  const atomicRows = hasAtomic ? specSections.flatMap((section) => section.rows) : [];
+  const differenceCount = atomicRows.filter((row) => row.is_different).length;
+
   return (
     <div className="space-y-6">
       {/* Legend & Summary Bar */}
@@ -360,6 +373,9 @@ export default function ComparisonMatrix({
           Membandingkan {products.length} perangkat {isSameCategory ? `kategori ${currentCategory}` : 'lintas kategori'}
         </span>
       </div>
+
+      {hasAtomic && isSameCategory && <KeyDifferencesPanel items={keyDifferences} />}
+      {hasAtomic && <SectorScoreBars rows={sectorComparison} products={products} />}
 
       {/* Evaluation / Win-Count Section */}
       {isSameCategory && winSummary && winSummary.length > 0 ? (
@@ -488,6 +504,43 @@ export default function ComparisonMatrix({
         </div>
       ) : null}
 
+      {hasAtomic && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={differencesOnly}
+            onClick={() => setDifferencesOnly((value) => !value)}
+            className={`min-h-[44px] inline-flex items-center gap-2.5 px-4 rounded-xl border text-xs font-bold ${
+              differencesOnly
+                ? 'bg-indigo-600 border-indigo-600 text-white'
+                : 'bg-white dark:bg-slate-900 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
+            }`}
+          >
+            <span aria-hidden="true" className={`w-8 h-4 rounded-full p-0.5 flex ${differencesOnly ? 'bg-white/40 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'}`}>
+              <span className="w-3 h-3 rounded-full bg-white" />
+            </span>
+            <span>Hanya Perbedaan ({differenceCount}/{atomicRows.length})</span>
+          </button>
+          <nav aria-label="Lompat ke seksi spesifikasi" className="flex flex-wrap gap-1.5">
+            {specSections.map((section) => (
+              <a
+                key={section.id}
+                href={`#spec-${section.id}`}
+                className="min-h-[44px] inline-flex items-center px-3 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+              >
+                {section.title}
+              </a>
+            ))}
+          </nav>
+        </div>
+      )}
+      {hasAtomic && differencesOnly && differenceCount < atomicRows.length && (
+        <p role="status" className="text-xs text-slate-500 dark:text-slate-400">
+          {atomicRows.length - differenceCount} baris setara disembunyikan.
+        </p>
+      )}
+
       {/* Comparison Table Container */}
       <div role="region" aria-label="Tabel perbandingan spesifikasi, gulir horizontal untuk melihat semua produk" tabIndex={0} className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400">
         <table className="w-full text-left border-collapse">
@@ -549,7 +602,18 @@ export default function ComparisonMatrix({
           </thead>
 
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs sm:text-sm">
-            {/* Section Header: 8 Dimensi Kinerja */}
+            {hasAtomic && (
+              <AtomicSpecRows
+                sections={specSections}
+                products={products}
+                differencesOnly={differencesOnly}
+                collapsed={collapsed}
+                onToggleSection={(id) => setCollapsed((state) => ({ ...state, [id]: !state[id] }))}
+              />
+            )}
+
+            {/* Section Header: 8 Dimensi Kinerja (tampilan lama) */}
+            {!hasAtomic && (<>
             <tr className="bg-slate-100 dark:bg-slate-800">
               <td
                 colSpan={products.length + 1}
@@ -637,13 +701,15 @@ export default function ComparisonMatrix({
               );
             })}
 
+            </>)}
+
             {/* Section Header: Harga & Garansi */}
             <tr className="bg-slate-100 dark:bg-slate-800">
               <td
                 colSpan={products.length + 1}
                 className="sticky left-0 z-10 p-3.5 px-4 font-black uppercase tracking-wider text-[11px] text-indigo-700 dark:text-indigo-300 bg-slate-100 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700"
               >
-                <span className="sticky left-4 inline-block">2. Nilai & Perlindungan Garansi</span>
+                <span className="sticky left-4 inline-block">{hasAtomic ? 'Harga & Garansi' : '2. Nilai & Perlindungan Garansi'}</span>
               </td>
             </tr>
 
@@ -778,7 +844,8 @@ export default function ComparisonMatrix({
               })}
             </tr>
 
-            {/* Section Header: Spesifikasi Teknis */}
+            {/* Section Header: Spesifikasi Teknis (tampilan lama) */}
+            {!hasAtomic && (<>
             <tr className="bg-slate-100 dark:bg-slate-800">
               <td
                 colSpan={products.length + 1}
@@ -841,6 +908,7 @@ export default function ComparisonMatrix({
                 </tr>
               );
             })}
+            </>)}
           </tbody>
         </table>
       </div>
