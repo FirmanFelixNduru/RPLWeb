@@ -325,3 +325,10 @@ batch berikutnya: taruh file JSON baru di folder itu, tambahkan ulasan kurasinya
 - `python scripts/sync_realtime_prices.py [--force]` (dari folder `backend`, butuh `DATABASE_URL`) mengisi snapshot untuk semua
   produk; yang masih segar dilewati. Workflow `realtime-sync.yml` menjalankannya setelah sinkronisasi ulasan. Secret
   `SERPAPI_API_KEY` di GitHub bersifat opsional; tanpa itu hanya Brand JSON-LD yang dipakai.
+
+### Aturan akurasi penawaran harga (v1.5.2)
+
+- Satu baris per marketplace (nama dinormalkan, termurah yang lolos). Penawaran SerpAPI/brand tidak dicampur fallback.
+- Listing SerpAPI ditolak bila bekas/aksesoris, kapasitas atau ukuran berbeda dari konfigurasi dasar, merchant luar negeri,
+  atau harga di bawah 72% / di atas 135% harga katalog. Snapshot lama disaring saat dibaca (merchant, rentang harga, duplikat);
+  judul listing tidak disimpan, jadi filter judul dan konfigurasi hanya berlaku saat pengambilan baru.
